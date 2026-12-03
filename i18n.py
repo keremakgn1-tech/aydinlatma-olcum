@@ -67,6 +67,11 @@ tehlikeli:tehlikeli onerilir:önerilir armatur:armatür arayuz:arayüz aktarimi:
 eklenmedi:eklenmedi eklenecek:eklenecek
 """.split()}
 
+WORDS.update({"dis": "dış", "ayrintilar": "ayrıntılar", "ayrintilari": "ayrıntıları", "icerigi": "içeriği",
+              "cikti": "çıktı", "bilgilerini": "bilgilerini", "duzenle": "düzenle", "fotograflar": "fotoğraflar",
+              "ogeler": "öğeler", "ozet": "özet", "olcum": "ölçüm", "adet": "adet", "kapak": "kapak",
+              "armatur": "armatür", "kurulum": "kurulum", "cihaz": "cihaz", "kurulus": "kuruluş",
+              "performans": "performans"})
 _TOK = re.compile(r"[^\W\d_]+", re.UNICODE)
 
 
@@ -190,6 +195,11 @@ EN = {
 }
 
 # f-string sablonlari: {} yer tutucular sirayla doldurulur
+EN.update({"Tesis": "Facility", "PROJE": "PROJECT", "RAPOR ICERIGI": "REPORT CONTENT", "CIKTI": "OUTPUT",
+           "Ek rapor bilgileri": "Additional report info", "Rapor fotograflari": "Report photos",
+           "Rapor dili": "Report language", "Armatur, cihaz, kurulus, modellenen performans":
+           "Luminaire, device, facility, modelled performance", "Kapak, armatur, kurulum": "Cover, luminaire, installation"})
+
 EN_DYN = [
 ("PPA Kenar Payi: {} halka   |   EC: Alici Kafa No.0 (ayri olcum)", "PPA Margin: {} ring(s)   |   EC: Sensor Head No.0 (separate measurement)"),
 ("Izgara boyutu {} x {} olarak degistirilecek.\nMevcut {} olcum silinecek.\nEmin misiniz?", "The grid size will be changed to {} x {}.\nThe existing {} measurements will be deleted.\nAre you sure?"),
@@ -223,6 +233,32 @@ EN_DYN = [
 # Cok satirli/sablon metinler (standart aciklamalari, tablo basliklari...) icin ifade tabanli
 # Ingilizce karsiliklar. Uzun ifadeler once uygulanir.
 EN_PHRASES = [
+("Su problardan deger okunamadi:", "No value was read from these probes:"),
+("Olcum KAYDEDILMEDI. Kablo/prob\nbaglantisini kontrol edip\ntekrar olcum alin.", "Measurement was NOT saved. Check the cable/probe\nconnection and measure again."),
+("Pi'ye ulasilamiyor.\nWi-Fi baglantisini ve Pi'nin\nacik oldugunu kontrol edin.", "Cannot reach the Pi.\nCheck the Wi-Fi connection and that\nthe Pi is powered on."),
+("Pi'ye baglanildi ama cihazdan\nveri gelmiyor. T-10MA'nin USB\nbaglantisini kontrol edin.", "Connected to the Pi but no data is coming\nfrom the device. Check the T-10MA USB\nconnection."),
+("min/maks", "min/max"),
+("Ana Oyun Alani", "Main Playing Area"), ("Toplam Oyun Alani", "Total Playing Area"),
+("EC kamera", "EC camera"), ("EV dikey", "EV vertical"), ("EH yatay", "EH horizontal"),
+("Yon dengesi", "Direction balance"), ("Titresim", "Flicker"), ("Renk gosterimi", "Color rendering"),
+("Renk sicakligi", "Color temperature"), ("Isik kaynagi", "Light source"), ("Olcum duzeni", "Measurement layout"),
+("secilince otomatik", "automatic when selected"), ("en dis halka TPA, ic kisim hem PPA hem TPA", "outer ring TPA, inner area both PPA and TPA"),
+("her nokta icin Kafa No.0 kameraya cevrilerek ayri olculur", "measured separately per point with Head No.0 turned to the camera"),
+("serbest (Olcum ekraninda ayarlanir)", "free (set on the Measurement screen)"), ("istege bagli", "optional"),
+("Problar", "Probes"), ("Hedef", "Target"), ("Olculen", "Measured"),
+("girilmedi - karsilastirma yapilmadi", "not entered - no comparison made"),
+("Girilen hedefleri karsiliyor", "Meets the entered targets"), ("Girilen hedefleri karsilamiyor", "Does not meet the entered targets"),
+("Serbest olcum (standart yok)", "Free measurement (no standard)"), ("Serbest olcum", "Free measurement"),
+("Bu duzlemde olcum yok", "No measurement in this plane"), ("(EKSIK)", "(INCOMPLETE)"),
+("Hicbir standarda baglanmayan manuel olcum. Hedef deger girmezseniz rapor karsilastirma yapmaz; sadece ort/min/maks/U1/U2 ve haritalari gosterir.",
+ "Manual measurement not tied to any standard. If you enter no target values the report makes no comparison; it only shows avg/min/max/U1/U2 and the maps."),
+("Tum ayrintilar (bakim, kamasma, titresim) \u203a", "All details (maintenance, glare, flicker) \u203a"),
+("Ayrintilari gizle \u2039", "Hide details \u2039"),
+("en fazla ", "at most "), ("en cok ", "at most "), (" hata", " failures"),
+("SECILI", "SELECTED"), ("Eh yatay", "Eh horizontal"), ("Ev dikey", "Ev vertical"), ("Izgara", "Grid"),
+("Standardi uygula", "Apply standard"), ("olarak degistirilecek.", "will be set as the active standard."),
+("Evet, uygula", "Yes, apply"), ("Vazgec", "Cancel"),
+
 ("Ana Oyun Alani", "Primary Playing Area"), ("Toplam Oyun Alani", "Total Playing Area"),
 ("ayni degerler, sadece Duzgunluk\nesikleri biraz daha toleransli", "same values, only the uniformity\nthresholds are slightly more tolerant"),
 ("ayni değerler, sadece Duzgunluk\nesikleri biraz daha toleransli", "same values, only the uniformity\nthresholds are slightly more tolerant"),
