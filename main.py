@@ -5457,6 +5457,10 @@ class ReportScreen(Screen):
                 ws.cell(row=row, column=1, value=label).font = bold
                 ws.cell(row=row, column=2, value=proj.get(key, "") or "-")
                 row += 1
+            if (proj.get("report_note") or "").strip():
+                ws.cell(row=row, column=1, value="Rapor Notu").font = bold
+                ws.cell(row=row, column=2, value=proj["report_note"].strip())
+                row += 1
             ws.cell(row=row, column=1, value="Karsilastirilan Standart").font = bold
             ws.cell(row=row, column=2, value=f"{data['org']} {data['level']}")
             row += 1
@@ -6212,6 +6216,25 @@ class ReportScreen(Screen):
             proj.add_widget(row)
             if i_ < len(fields) - 1:
                 proj.add_widget(thin_sep())
+        # --- Rapor notu (istege bagli): yazilmazsa PDF'te Not/Onay sayfasi hic cikmaz ---
+        proj.add_widget(thin_sep())
+        note_lbl = Label(text="Rapor Notu (istege bagli)", font_size=sp(11.5), color=TEXT_MUTED,
+                         size_hint_y=None, height=dp(34), halign="left", valign="bottom")
+        from kivy.core.window import Window
+        note_lbl.text_size = (Window.width - dp(64), dp(34))
+        proj.add_widget(note_lbl)
+        note_ti = ThemedTextInput(text=ms.project_info.get("report_note", ""), multiline=True,
+                                  font_size=sp(13), size_hint_y=None, height=dp(96), write_tab=False,
+                                  hint_text="Yazarsaniz son sayfa Notlar ve Onay olur")
+        note_ti.padding = [dp(6), dp(8), dp(6), dp(8)]
+
+        def on_note_focus(instance, value):
+            if not value:
+                ms.project_info["report_note"] = instance.text
+                ms.save_session()
+        note_ti.bind(focus=on_note_focus)
+        proj.add_widget(note_ti)
+        proj.add_widget(Widget(size_hint_y=None, height=dp(6)))
         proj.bind(minimum_height=proj.setter("height"))
         ca.add_widget(proj)
 
@@ -6395,7 +6418,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v50"
+    APP_VERSION = "v51"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)

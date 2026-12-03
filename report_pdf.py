@@ -108,7 +108,7 @@ I = {
     "param": ("Parametre", "Parameter"), "avg_flicker": ("Ortalama flicker faktörü", "Average flicker factor"),
     "max_flicker": ("Maksimum flicker faktörü", "Maximum flicker factor"),
     "not_entered": ("girilmedi", "not entered"),
-    "notes_title": ("Onay", "Approval"), "notes": ("Notlar", "Notes"),
+    "notes_title": ("Notlar ve Onay", "Notes & Approval"), "notes": ("Notlar", "Notes"),
     "appr_text": ("Bu rapor, belirtilen standart ve ölçüm koşulları kapsamında, sahada alınan ölçümlere dayanılarak hazırlanmıştır.",
                   "This report has been prepared from on-site measurements, within the scope of the stated standard and measurement conditions."),
     "cs_title_v2": ("Denetim ve Ekipman Bilgileri", "Inspection & Equipment Details"),
@@ -446,15 +446,28 @@ def legend_bar(p, x, y, w, lo, hi):
     p.txt(x - 16, y - .5, 15, 4, f"{lo:.0f}", "", 6.5, GRAY, "R"); p.txt(x + w + 1, y - .5, 20, 4, f"{hi:.0f}", "", 6.5, GRAY)
 
 
-def notes_page(p, t, signer=""):
-    """Son sayfa: serbest not satirlari YOK; yalnizca onay / imza kutulari."""
+def notes_page(p, t, signer="", note=""):
+    """Son sayfa: rapor notu + iki tarafli onay / imza kutulari.
+    Not yazilmadiysa bu sayfa HIC olusturulmaz."""
+    note = (note or "").strip()
+    if not note:
+        return
+    note = note[:2400]
     p.newpage(t("notes_title"), "")
-    p.rr(LX, 46, CW, 16, 3, CARD)
-    p.f("", 8, GRAY); p.set_xy(LX + 5, 49.2); p.multi_cell(CW - 10, 4.2, t("appr_text"))
+    p.txt(LX, 46, 60, 5, t("notes"), "B", 9)
+    p.f("", 8.5, (40, 40, 40))
+    lines = p.multi_cell(CW - 10, 4.8, note, dry_run=True, output="LINES")
+    h = min(max(len(lines) * 4.8 + 10, 22), 150)
+    p.rr(LX, 53, CW, h, 3, CARD)
+    p.f("", 8.5, (40, 40, 40)); p.set_xy(LX + 5, 57); p.multi_cell(CW - 10, 4.8, note, max_line_height=4.8)
+    y = 53 + h + 8
+    p.rr(LX, y, CW, 16, 3, CARD)
+    p.f("", 8, GRAY); p.set_xy(LX + 5, y + 3.2); p.multi_cell(CW - 10, 4.2, t("appr_text"))
+    y += 26
     for i, lab in enumerate((t("measured_by"), t("approved_by"))):
-        x = LX + i * 91; p.rr(x, 72, 87, 44, 3, (255, 255, 255), LINE); p.txt(x + 5, 75, 70, 4, lab, "M", 6.5, GRAY)
-        if i == 0 and signer: p.txt(x + 5, 95, 77, 5, signer, "M", 8)
-        p.hline(106, x + 5, x + 82); p.txt(x + 5, 107.5, 77, 4, t("name_sig"), "", 6.5, GRAY)
+        x = LX + i * 91; p.rr(x, y, 87, 44, 3, (255, 255, 255), LINE); p.txt(x + 5, y + 3, 70, 4, lab, "M", 6.5, GRAY)
+        if i == 0 and signer: p.txt(x + 5, y + 23, 77, 5, signer, "M", 8)
+        p.hline(y + 34, x + 5, x + 82); p.txt(x + 5, y + 35.5, 77, 4, t("name_sig"), "", 6.5, GRAY)
 
 
 # ------------------------------------------------------------ fotograflar
@@ -932,7 +945,7 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
                     if y > 245: p.newpage(t("maur_title"), t("maur_sub")); y = 46
                     y = table(p, LX, y, [60, 38, 38, 38], [t("pair"), t("v1"), t("v2"), t("ratio")], rows[k:k + 30], 5.6, ["C", "C", "C", "C"]) + 6
     obs_page(p, t, org, "face", ph); obs_page(p, t, org, "shadow", ph); final_photo_pages(p, t, ph)
-    notes_page(p, t, fi.get("inspector_name") or "")
+    notes_page(p, t, fi.get("inspector_name") or "", (data.get("project_info") or {}).get("report_note", ""))
     p.output(out_path)
     return out_path
 
@@ -1034,7 +1047,7 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
             a, mn, mx, u1, u2 = _stats(vals)
             for i, (la, v) in enumerate((("AVERAGE", f"{a:.0f}"), ("MINIMUM", f"{mn}"), ("MAXIMUM", f"{mx}"), ("U1", num(u1)), ("U2", num(u2)))): kpi(p, LX + 15 + i * 32.6, yy, 30, kh, t(la), v)
     final_photo_pages(p, t, ph)
-    notes_page(p, t, fi.get("inspector_name") or "")
+    notes_page(p, t, fi.get("inspector_name") or "", (data.get("project_info") or {}).get("report_note", ""))
     p.output(out_path)
     return out_path
 
@@ -1136,6 +1149,6 @@ def build_free_pdf(data, lang, assets_dir, out_path):
                  ("U2", num(m["u2"]), rq("u2", True), ck.get("u2", {}).get("ok"))]
         for i, (la, v, rqs, ok) in enumerate(cards): kpi(p, LX + i * 36.25, 196, 33, 22, t(la), v, rqs, ok)
     final_photo_pages(p, t, ph)
-    notes_page(p, t, fi.get("inspector_name") or "")
+    notes_page(p, t, fi.get("inspector_name") or "", (data.get("project_info") or {}).get("report_note", ""))
     p.output(out_path)
     return out_path

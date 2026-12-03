@@ -166,7 +166,7 @@ EN = {
 "Excel (FIBA)": "Excel (FIBA)", "EC (Ana Kamera)": "EC (Main Camera)", "EV - Yonler Arasi Denge": "EV - Balance Between Directions",
 "EH (Yatay)": "EH (Horizontal)", "Flicker Faktoru": "Flicker Factor", "Renk Gosterimi (CRI)": "Colour Rendering (CRI)",
 "Renk Sicakligi": "Colour Temperature", "Stadyum/Tesis": "Stadium/Venue", "Ulke / Sehir": "Country / City", "Olcum Tarihi": "Measurement Date",
-"Hazirlayan": "Prepared by", "Surum": "Version", "Gelistiren": "Developed by", "Cihaz": "Device",
+"Hazirlayan": "Prepared by", "Rapor Notu (istege bagli)": "Report Note (optional)", "Rapor Notu": "Report Note", "Yazarsaniz son sayfa Notlar ve Onay olur": "If you write one, the last page becomes Notes & Approval", "Surum": "Version", "Gelistiren": "Developed by", "Cihaz": "Device",
 "Disa Aktarma Hatasi": "Export Error", "Ice Aktarma Hatasi": "Import Error", "Fotograf Hatasi": "Photo Error", "Fotograf": "Photo",
 "Degerlendirme (istege bagli):": "Assessment (optional):", "KAPAK FOTOGRAFI": "COVER PHOTO",
 "Raporun ilk sayfasinda gorunur. Secilmezse kapakta fotograf olmaz.": "Shown on the first page of the report. If none is selected, the cover has no photo.",
