@@ -216,6 +216,103 @@ def load_saved_theme():
         return "light"
 
 
+# ---------------------------------------------------------------- olcum geri bildirimi
+# Olcum alininca (basarili) kisa bip + hafif titresim; hata olursa farkli (iki titresim + alcak ses).
+# Tercihler oturum dosyasindan BAGIMSIZ, kucuk bir dosyada tutulur (sifirlama/ice aktarma etkilemez).
+FEEDBACK = {"sound": True, "vibrate": True}
+_FB_KEEP = []   # ToneGenerator referanslari (release edilene kadar canli kalsin)
+
+
+def _prefs_path():
+    app = App.get_running_app()
+    return os.path.join(app.user_data_dir, "aydinlatma_prefs.json") if app else None
+
+
+def load_feedback_prefs():
+    try:
+        path = _prefs_path()
+        if path and os.path.exists(path):
+            with open(path, "r", encoding="utf-8") as f:
+                d = json.load(f)
+            FEEDBACK["sound"] = bool(d.get("sound", True))
+            FEEDBACK["vibrate"] = bool(d.get("vibrate", True))
+    except Exception:
+        pass
+
+
+def save_feedback_prefs():
+    try:
+        path = _prefs_path()
+        if path:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(FEEDBACK, f)
+    except Exception:
+        pass
+
+
+def _android_vibrate(kind):
+    from jnius import autoclass
+    act = autoclass("org.kivy.android.PythonActivity").mActivity
+    vib = act.getSystemService(autoclass("android.content.Context").VIBRATOR_SERVICE)
+    if vib is None:
+        return
+    sdk = autoclass("android.os.Build$VERSION").SDK_INT
+
+    def pulse(ms):
+        try:
+            if sdk >= 26:
+                ve = autoclass("android.os.VibrationEffect")
+                vib.vibrate(ve.createOneShot(ms, ve.DEFAULT_AMPLITUDE))
+            else:
+                vib.vibrate(ms)
+        except Exception:
+            pass
+    if kind == "ok":
+        pulse(80)
+    else:
+        pulse(70)
+        Clock.schedule_once(lambda dt: pulse(70), 0.2)
+
+
+def _android_beep(kind):
+    from jnius import autoclass
+    tgc = autoclass("android.media.ToneGenerator")
+    tg = tgc(autoclass("android.media.AudioManager").STREAM_MUSIC, 90)
+    _FB_KEEP.append(tg)
+    tg.startTone(tgc.TONE_PROP_BEEP if kind == "ok" else tgc.TONE_PROP_NACK, 220 if kind == "ok" else 350)
+
+    def rel(dt):
+        try:
+            tg.release()
+        except Exception:
+            pass
+        try:
+            _FB_KEEP.remove(tg)
+        except Exception:
+            pass
+    Clock.schedule_once(rel, 0.9)
+
+
+def measure_feedback(kind):
+    """kind: 'ok' | 'error'. Ses/titresim HICBIR durumda olcum akisini bozmaz (tum hatalar yutulur)."""
+    try:
+        from kivy.utils import platform as _pf
+        if _pf != "android":
+            return
+        if FEEDBACK.get("vibrate"):
+            try:
+                _android_vibrate(kind)
+            except Exception:
+                pass
+        if FEEDBACK.get("sound"):
+            try:
+                _android_beep(kind)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
 def load_saved_lang():
     """Kayitli uygulama dili ("tr"/"en"); dosya yoksa/bozuksa Turkce."""
     try:
@@ -1811,6 +1908,7 @@ class MeasureScreen(Screen):
             self._render_row(idx)
             self._update_active_label()
             self.save_session()
+            measure_feedback("ok")
             return
 
         if self.org == "FIBA" and self.fiba_round == 1:
@@ -1845,6 +1943,7 @@ class MeasureScreen(Screen):
             self._render_row(idx)
             self._update_active_label()
             self.save_session()
+            measure_feedback("ok")
             return
 
         idx = self.current_index
@@ -1866,6 +1965,7 @@ class MeasureScreen(Screen):
         self._render_row(idx)
         self._update_active_label()
         self.save_session()
+        measure_feedback("ok")
 
     def _required_probe_keys(self):
         """Su an alinacak olcum icin cihazdan GELMESI ZORUNLU prob anahtarlari."""
@@ -1880,6 +1980,7 @@ class MeasureScreen(Screen):
         return ["Eh", "Ev0", "Ev90", "Ev180", "Ev270"]
 
     def _show_connection_error(self, message):
+        measure_feedback("error")
         content = PopupContent(padding=dp(18), spacing=dp(14))
         _popup_title_lbl = Label(text="Baglanti Sorunu", font_size=sp(16), bold=True, color=TEXT,
                                  size_hint_y=None, height=dp(30), halign="left")
@@ -6465,7 +6566,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v52"
+    APP_VERSION = "v53"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)
@@ -6544,6 +6645,42 @@ class SettingsScreen(Screen):
         col.add_widget(setting_row(
             "Uygulama Dili", "Arayuz dilini secin",
             segmented([("tr", "Turkce"), ("en", "English")], i18n.get_lang(), self._set_lang)))
+
+        # ---------------- OLCUM GERI BILDIRIMI ----------------
+        load_feedback_prefs()
+        section("OLCUM")
+
+        def onoff(key):
+            box = Card(bg_color=CARD_LIGHT, radius=10, border_color=None, size_hint=(None, None),
+                       size=(dp(150), dp(38)), padding=dp(3), spacing=dp(3))
+            btns = {}
+
+            def refresh():
+                for val, b in btns.items():
+                    active = (val == FEEDBACK[key])
+                    b._base_color = TEXT if active else CARD_LIGHT
+                    b.bg_instr.rgba = b._base_color
+                    b.color = CARD if active else TEXT
+                    b.bold = active
+
+            def choose(val):
+                FEEDBACK[key] = val
+                save_feedback_prefs()
+                refresh()
+                if val:
+                    measure_feedback("ok")   # secilince bir kez dene
+            for val, text in ((True, "Acik"), (False, "Kapali")):
+                b = FlatButton(text=text, bg_color=CARD_LIGHT, radius=8, font_size=sp(12.5))
+                b.bind(on_release=lambda x, v=val: choose(v))
+                btns[val] = b
+                box.add_widget(b)
+            refresh()
+            return box
+
+        col.add_widget(setting_row("Olcum Sesi", "Olcum alininca kisa bip", onoff("sound")))
+        col.add_widget(setting_row("Olcum Titresimi", "Olcum alininca hafif titresim", onoff("vibrate")))
+        info("Olcum basarili olunca tek bip / tek titresim; hata olursa (baglanti yok, prob okunamadi) "
+             "alcak ses ve iki titresim verilir.")
 
         # ---------------- RAPOR LOGOSU ----------------
         section("RAPOR")

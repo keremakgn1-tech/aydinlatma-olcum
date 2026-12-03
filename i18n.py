@@ -67,7 +67,7 @@ tehlikeli:tehlikeli onerilir:önerilir armatur:armatür arayuz:arayüz aktarimi:
 eklenmedi:eklenmedi eklenecek:eklenecek
 """.split()}
 
-WORDS.update({"dis": "dış", "ayrintilar": "ayrıntılar", "ayrintilari": "ayrıntıları", "icerigi": "içeriği",
+WORDS.update({"basarili": "başarılı", "alininca": "alınınca", "alcak": "alçak", "kisa": "kısa", "hafif": "hafif", "dis": "dış", "ayrintilar": "ayrıntılar", "ayrintilari": "ayrıntıları", "icerigi": "içeriği",
               "cikti": "çıktı", "bilgilerini": "bilgilerini", "duzenle": "düzenle", "fotograflar": "fotoğraflar",
               "ogeler": "öğeler", "ozet": "özet", "olcum": "ölçüm", "adet": "adet", "kapak": "kapak",
               "armatur": "armatür", "kurulum": "kurulum", "cihaz": "cihaz", "kurulus": "kuruluş",
@@ -191,7 +191,7 @@ EN = {
 "Uygulama Dili": "App Language", "Arayuz dilini secin": "Choose the interface language",
 "Logo kaydedildi.": "Logo saved.", "Logo okunamadi.": "The logo could not be read.", "Varsayilan logo kullaniliyor.": "The default logo is being used.",
 "Ozel logo kullaniliyor.": "A custom logo is being used.",
-"Kerem Akgun": "Kerem Akgün", "Sahada Gunduz modu onerilir": "Day mode recommended outdoors", "Tema": "Theme", "RAPOR": "REPORT", "Fotograf": "Photo",
+"Kerem Akgun": "Kerem Akgün", "Sahada Gunduz modu onerilir": "Day mode recommended outdoors", "Tema": "Theme", "RAPOR": "REPORT", "OLCUM": "MEASUREMENT", "Olcum Sesi": "Measurement Sound", "Olcum alininca kisa bip": "Short beep when a measurement is taken", "Olcum Titresimi": "Measurement Vibration", "Olcum alininca hafif titresim": "Light vibration when a measurement is taken", "Acik": "On", "Kapali": "Off", "Olcum basarili olunca tek bip / tek titresim; hata olursa (baglanti yok, prob okunamadi) alcak ses ve iki titresim verilir.": "One beep / one vibration when a measurement succeeds; a low tone and two vibrations on error (no connection, probe not read).", "Fotograf": "Photo",
 }
 
 # f-string sablonlari: {} yer tutucular sirayla doldurulur

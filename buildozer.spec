@@ -25,7 +25,7 @@ android.presplash_color = #0E0F12
 # kasma/kayma sorunlarinin gercek kok nedeni buydu. Detay icin hook.py'a bak.
 p4a.hook = %(source.dir)s/hook.py
 
-android.permissions = INTERNET,WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
+android.permissions = INTERNET,WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE,VIBRATE
 android.api = 33
 android.minapi = 21
 #android.ndk = 25b
