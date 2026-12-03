@@ -509,7 +509,27 @@ PROBES = [("Eh", "Eh"), ("Ev0", "Ev"), ("Ev90", "Ev"), ("Ev180", "Ev"), ("Ev270"
 # kullanici secer, hedef degerler ISTEGE BAGLI (girilmezse hicbir karsilastirma yapilmaz).
 FREE_ORG = "Serbest"
 FREE_TARGET_FIELDS = [("Eh_avg", "Ort. >="), ("Eh_min", "Min. >="), ("Eh_u1", "U1 >="), ("Eh_u2", "U2 >="),
-                      ("Ev_avg", "Ort. >="), ("Ev_min", "Min. >="), ("Ev_u1", "U1 >="), ("Ev_u2", "U2 >=")]
+                      ("Ev_avg", "Ort. >="), ("Ev_min", "Min. >="), ("Ev_u1", "U1 >="), ("Ev_u2", "U2 >="),
+                      ("EC_avg", "Ort. >="), ("EC_min", "Min. >="), ("EC_u1", "U1 >="), ("EC_u2", "U2 >=")]
+# Serbest olcumde "EC" (ana kamera): 270 probu kameraya cevrilip IKINCI bir olcumle alinir (FIBA'daki gibi).
+FREE_EC = "EC"
+
+
+def free_regular_probes(free_probes):
+    """Serbest olcumde secili NORMAL problar (EC haric), PROBES sirasiyla."""
+    return [k for k, _ in PROBES if k in (free_probes or [])]
+
+
+def free_has_ec(free_probes):
+    return FREE_EC in (free_probes or [])
+
+
+def free_column_keys(free_probes):
+    """Tablo/rapor sutunlari: secili normal problar + (secildiyse) EC. Bos kalmaz."""
+    cols = free_regular_probes(free_probes)
+    if free_has_ec(free_probes):
+        cols.append(FREE_EC)
+    return cols or ["Eh"]
 
 
 def parse_free_targets(raw):
@@ -1495,12 +1515,25 @@ class MeasureScreen(Screen):
             pbtns[key] = b
             prow.add_widget(b)
         form.add_widget(prow)
+        # Kamera (EC): 270 probu kameraya cevrilerek her noktada IKINCI bir olcumle alinir (FIBA'daki gibi)
+        ec_b = FlatButton(text="Kamera (EC)", bg_color=CARD_LIGHT, font_size=sp(12.5),
+                          size_hint_y=None, height=dp(44))
+        ec_b.bind(on_release=lambda btn: toggle(FREE_EC))
+        pbtns[FREE_EC] = ec_b
+        form.add_widget(ec_b)
+        _ecn = Label(text="Secilirse her noktada once secili problar okunur, sonra 270 probu kameraya "
+                          "cevrilip ikinci bir olcum alinir (basketboldaki EC gibi).",
+                     font_size=sp(11), color=TEXT_MUTED, size_hint_y=None, halign="left", valign="top")
+        _ecn.bind(width=lambda i, w: setattr(i, "text_size", (w, None)))
+        _ecn.bind(texture_size=lambda i, ts: setattr(i, "height", ts[1] + dp(2)))
+        form.add_widget(_ecn)
 
         inputs = {}
         section("HEDEF DEGERLER (istege bagli)",
                 "Bos birakilan hedef icin karsilastirma YAPILMAZ. Hicbiri girilmezse rapor sadece "
-                "olculen degerleri gosterir. Dikey hedefler secili tum Ev yonleri icin gecerlidir.")
-        for prefix, title in (("Eh", "Yatay (Eh)"), ("Ev", "Dikey (Ev)")):
+                "olculen degerleri gosterir. Dikey hedefler secili tum Ev yonleri icin gecerlidir; "
+                "Kamera (EC) icin ayri hedef girilir.")
+        for prefix, title in (("Eh", "Yatay (Eh)"), ("Ev", "Dikey (Ev)"), ("EC", "Kamera (EC)")):
             lbl = Label(text=title, font_size=sp(12.5), bold=True, color=TEXT, size_hint_y=None,
                         height=dp(22), halign="left", valign="middle")
             lbl.bind(size=lambda i, v: setattr(i, "text_size", v))
@@ -1535,9 +1568,13 @@ class MeasureScreen(Screen):
             if not selected:
                 warn.text = "En az bir prob secin."
                 return
-            self.free_probes = [k for k, _ in PROBES if k in selected]
+            self.free_probes = free_regular_probes(selected) + ([FREE_EC] if FREE_EC in selected else [])
             self.free_targets = {k: ti.text.strip() for k, ti in inputs.items() if ti.text.strip()}
+            if not free_has_ec(self.free_probes):
+                self.fiba_step = 1  # EC adimi artik yok - yarim kalmis EC adimini temizle
             self._rebuild_table_full()
+            if hasattr(self, "sequence") and self.sequence:
+                self._update_active_label()
             self.save_session()
             popup.dismiss()
             if on_done:
@@ -1747,6 +1784,16 @@ class MeasureScreen(Screen):
     def _fiba_round2_active(self):
         return self.org == "FIBA" and self.fiba_round == 2
 
+    def _free_ec_step(self):
+        """Serbest olcumde Kamera (EC) secili mi? 0 = hayir (normal akis);
+        1 = secili normal problar okunuyor; 2 = EC (270 probu kameraya cevrilmis) bekleniyor.
+        Sadece EC secildiyse her nokta tek adimdir (hep 2)."""
+        if self.org != FREE_ORG or not free_has_ec(self.free_probes):
+            return 0
+        if not free_regular_probes(self.free_probes):
+            return 2
+        return 2 if self.fiba_step == 2 else 1
+
     def _active_seq_index(self):
         return self.fiba_r2_current_index if self._fiba_round2_active() else self.current_index
 
@@ -1802,6 +1849,19 @@ class MeasureScreen(Screen):
             self.measure_btn.disabled = True
             return
         r, c = self.sequence[self.current_index]
+        fs = self._free_ec_step()
+        if fs:  # Serbest + Kamera (EC): her noktada once problar, sonra EC (270 -> kamera)
+            n = self.current_index + 1
+            if fs == 1:
+                self.active_point_label.text = (f"Yeniden olculuyor: Grid No {n}" if editing else
+                                                f"Grid No {n} ({n}/{len(self.sequence)}) - Problar")
+                self.measure_btn.text = "OLCUM AL (Problar)"
+            else:
+                self.active_point_label.text = (f"Yeniden olculuyor - EC: Grid No {n}" if editing else
+                                                f"EC (270->Kamera): Grid No {n}")
+                self.measure_btn.text = "EC OLC (270->Kamera)"
+            self.measure_btn.disabled = False
+            return
         if editing:
             self.active_point_label.text = f"Yeniden olculuyor: Grid No {self.current_index + 1}"
         else:
@@ -1857,7 +1917,7 @@ class MeasureScreen(Screen):
         if my_gen is None or my_gen >= self._conn_check_gen:
             self._conn_check_gen = my_gen if my_gen is not None else self._conn_check_gen
             self._apply_connection_status(status)
-        self.measure_btn.text = "OLCUM AL"
+        self._update_active_label()  # spinner metnini mevcut adimin dogru yazisiyla degistirir
 
         if status == "disconnected":
             self.measure_btn.disabled = False
@@ -1946,6 +2006,39 @@ class MeasureScreen(Screen):
             measure_feedback("ok")
             return
 
+        fs = self._free_ec_step()
+        if fs:
+            # SERBEST + KAMERA (EC): FIBA'daki gibi iki adim - 1) secili problar, 2) 270 probu
+            # kameraya cevrilmis halde ayri bir olcum (EC). Nokta ancak EC de alininca ilerler.
+            idx = self.current_index
+            if idx >= len(self.sequence):
+                self.measure_btn.disabled = True
+                return
+            r, c = self.sequence[idx]
+            if fs == 1:
+                values = {k: data.get(k) for k in ("Eh", "Ev0", "Ev90", "Ev180", "Ev270")}
+                if idx in self.ec_values:
+                    values["EC"] = self.ec_values[idx]  # onceki EC adimi gecerli kalsin (yeniden olcum)
+                self.measurements[idx] = {"r": r, "c": c, "values": values}
+                self.fiba_step = 2
+            else:
+                ec_val = data.get("Ev270")  # 270 probu kameraya cevrildi: bu deger EC'dir
+                self.ec_values[idx] = ec_val
+                ex = self.measurements.get(idx)
+                if ex is None or ex["values"] is None:
+                    ex = {"r": r, "c": c, "values": {k: None for k in ("Eh", "Ev0", "Ev90", "Ev180", "Ev270")}}
+                    self.measurements[idx] = ex
+                ex["values"]["EC"] = ec_val
+                self.fiba_step = 1
+                if idx == self.frontier_index:
+                    self.frontier_index += 1
+                self.current_index = self.frontier_index
+            self._render_row(idx)
+            self._update_active_label()
+            self.save_session()
+            measure_feedback("ok")
+            return
+
         idx = self.current_index
         if idx >= len(self.sequence):
             self.measure_btn.disabled = True
@@ -1976,7 +2069,9 @@ class MeasureScreen(Screen):
                 return ["Ev0", "Ev90", "Ev180", "Ev270"]
             return ["Ev270"]                    # EC (kameraya cevrilmis prob)
         if self.org == FREE_ORG:
-            return list(self.free_probes) or ["Eh"]   # sadece SECILEN problar zorunlu
+            if self._free_ec_step() == 2:
+                return ["Ev270"]                # Kamera (EC): kameraya cevrilmis 270 probu
+            return free_regular_probes(self.free_probes) or ["Eh"]   # sadece SECILEN problar zorunlu
         return ["Eh", "Ev0", "Ev90", "Ev180", "Ev270"]
 
     def _show_connection_error(self, message):
@@ -2006,7 +2101,7 @@ class MeasureScreen(Screen):
         cevrilmis) sutunu da eklenir."""
         cols = [t for t, _ in PROBES]
         if self.org == FREE_ORG:
-            cols = [t for t in cols if t in self.free_probes] or ["Eh"]
+            return free_column_keys(self.free_probes)   # secili problar (+ Kamera/EC)
         if self.org == "FIBA":
             cols = cols + ["EC"]
         return cols
@@ -2073,7 +2168,7 @@ class MeasureScreen(Screen):
                 self.fiba_r2_current_index = point_index
             else:
                 self.current_index = point_index
-                if self.org == "FIBA":
+                if self.org == "FIBA" or self.org == FREE_ORG:
                     self.fiba_step = 1
             self._update_active_label()
         remeasure_btn.bind(on_release=do_remeasure)
@@ -2118,6 +2213,9 @@ class MeasureScreen(Screen):
             data = self.measurements.get(point_index)
             if data:
                 data["values"] = None
+            self.ec_values.pop(point_index, None)  # sifirlanan noktanin EC'si de gider
+            if self.org == FREE_ORG:
+                self.fiba_step = 1
             if point_index == self.frontier_index - 1:
                 self.frontier_index = point_index
             self.current_index = self.frontier_index
@@ -2418,7 +2516,7 @@ class StandardsScreen(Screen):
         ms = self.measure_screen
 
         def probes_text():
-            return ", ".join(ms.free_probes)
+            return ", ".join("Kamera (EC)" if k == FREE_EC else k for k in ms.free_probes)
         card, rows = self._info_card(
             "Serbest olcum (standart yok)",
             [("Izgara", "serbest (Olcum ekraninda ayarlanir)"), ("Problar", probes_text()),
@@ -2486,7 +2584,9 @@ class StandardsScreen(Screen):
         leaving_fiba = ms_ref.org == "FIBA" and self.browse_org != "FIBA"
         # Serbest olcumde sadece secili problar olculmus olabilir (digerleri None). Bu veri
         # FIFA/UEFA/FIBA hesaplariyla UYUMSUZ - eksik probu olan olcum varsa sifirlanir.
-        leaving_free_incomplete = (
+        leaving_free_ec = (ms_ref.org == FREE_ORG and self.browse_org != FREE_ORG
+                           and free_has_ec(ms_ref.free_probes) and bool(ms_ref.ec_values))
+        leaving_free_incomplete = leaving_free_ec or (
             ms_ref.org == FREE_ORG and self.browse_org != FREE_ORG and any(
                 d["values"] is not None and any(d["values"].get(k) is None for k, _ in PROBES)
                 for d in ms_ref.measurements.values()))
@@ -2505,8 +2605,10 @@ class StandardsScreen(Screen):
                    "yapilacak ve mevcut olcumler sifirlanacak.\n\nEmin misiniz?")
         elif leaving_free_incomplete:
             msg = (f"Aktif standart\n{standard_label}\n"
-                   "olarak degistirilecek.\n\nSerbest olcumde bazi problar olculmedigi icin "
-                   "bu veri standart hesaplariyla uyumlu degil: mevcut olcumler "
+                   "olarak degistirilecek.\n\n" +
+                   ("Serbest olcumdeki Kamera (EC) verisi" if leaving_free_ec else
+                    "Serbest olcumde bazi problar olculmedigi icin bu veri") +
+                   " standart hesaplariyla uyumlu degil: mevcut olcumler "
                    f"sifirlanacak ve izgara {target_rows} x {target_cols} "
                    "yapilacak.\n\nEmin misiniz?")
         elif leaving_fiba:
@@ -2920,11 +3022,12 @@ class ControlScreen(Screen):
         if ms.org == FREE_ORG and ms.free_probes and self.current_dataset not in ms.free_probes:
             self.current_dataset = ms.free_probes[0]
 
+        show_ec = is_fiba or (ms.org == FREE_ORG and free_has_ec(ms.free_probes))
         ec_btn = self.dataset_buttons["EC"]
-        ec_btn.size_hint_x = 1 if is_fiba else 0
-        ec_btn.opacity = 1 if is_fiba else 0
-        ec_btn.disabled = not is_fiba
-        if not is_fiba and self.current_dataset == "EC":
+        ec_btn.size_hint_x = 1 if show_ec else 0
+        ec_btn.opacity = 1 if show_ec else 0
+        ec_btn.disabled = not show_ec
+        if not show_ec and self.current_dataset == "EC":
             self.current_dataset = "Eh"
         self._update_button_colors()
         self._build_heatmap()
@@ -6007,7 +6110,7 @@ class ReportScreen(Screen):
         """Serbest (standartsiz) olcum: ort/min/maks/U1/U2 + ISTEGE BAGLI hedef karsilastirmasi.
         Hedef girilmemisse 'checks' bos, 'all_pass' None - hicbir seyle karsilastirma yapilmaz."""
         ms = self.measure_screen
-        probes = [k for k, _ in PROBES if k in ms.free_probes] or ["Eh"]
+        probes = free_column_keys(ms.free_probes)   # secili problar (+ Kamera/EC)
         measured = {idx: d for idx, d in ms.measurements.items()
                     if d["values"] is not None and any(d["values"].get(k) is not None for k in probes)}
         if not measured:
@@ -6015,7 +6118,7 @@ class ReportScreen(Screen):
         targets = parse_free_targets(ms.free_targets)
         metrics, checks = {}, {}
         has_targets, all_pass = False, True
-        for title, kind in PROBES:
+        for title, kind in PROBES + [(FREE_EC, "EC")]:
             if title not in probes:
                 continue
             vals = [d["values"][title] for d in measured.values() if d["values"].get(title) is not None]
@@ -6081,7 +6184,7 @@ class ReportScreen(Screen):
             self.content_area.add_widget(info)
 
         plane_names = {"Eh": "Yatay (Eh)", "Ev0": "Dikey 0\u00b0", "Ev90": "Dikey 90\u00b0",
-                       "Ev180": "Dikey 180\u00b0", "Ev270": "Dikey 270\u00b0"}
+                       "Ev180": "Dikey 180\u00b0", "Ev270": "Dikey 270\u00b0", "EC": "Kamera (EC)"}
         for title in data["probes"]:
             m = data["metrics"].get(title)
             if m is None:
@@ -6242,7 +6345,8 @@ class ReportScreen(Screen):
                 c.font = bold
                 c.fill = hdr
             row += 1
-            names = {"Eh": "Yatay (Eh)", "Ev0": "Dikey 0", "Ev90": "Dikey 90", "Ev180": "Dikey 180", "Ev270": "Dikey 270"}
+            names = {"Eh": "Yatay (Eh)", "Ev0": "Dikey 0", "Ev90": "Dikey 90", "Ev180": "Dikey 180", "Ev270": "Dikey 270",
+                     "EC": "Kamera (EC)"}
             for title in data["probes"]:
                 m = data["metrics"].get(title)
                 if m is None:
@@ -6566,7 +6670,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v53"
+    APP_VERSION = "v54"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)

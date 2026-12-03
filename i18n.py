@@ -288,6 +288,24 @@ EN_PHRASES = [
 ("(EKSIK)", "(INCOMPLETE)"), ("Ortalama (aralik)", "Average (range)"), ("Komsu Nokta Tekduzeligi", "Adjacent Point Uniformity"),
 ("Komsu Nokta", "Adjacent Point"), ("aydinlatma", "illuminance"), ("Maksimum", "Maximum"), ("Ozet", "Summary"), ("Cesitlilik", "Diversity"), ("Tamamlandi", "Completed"), ("Tekduzeligi", "Uniformity"), ("Yatay", "Horizontal"), ("Dikey", "Vertical"),
 ]
+# --- Serbest olcum: Kamera (EC) + olcum adimi yazilari ---
+EN.update({
+"OLCUM AL (Problar)": "TAKE MEASUREMENT (Probes)", "OLCUM AL (4 Dikey)": "TAKE MEASUREMENT (4 Vertical)",
+"EC OLC (270->Kamera)": "MEASURE EC (270->Camera)",
+"Secilirse her noktada once secili problar okunur, sonra 270 probu kameraya cevrilip ikinci bir olcum alinir (basketboldaki EC gibi).":
+    "If selected, the chosen probes are read first at each point, then the 270 probe is turned to the camera and a second measurement is taken (like EC in basketball).",
+"Bos birakilan hedef icin karsilastirma YAPILMAZ. Hicbiri girilmezse rapor sadece olculen degerleri gosterir. Dikey hedefler secili tum Ev yonleri icin gecerlidir; Kamera (EC) icin ayri hedef girilir.":
+    "No comparison is made for a target left empty. If none is entered, the report shows only the measured values. Vertical targets apply to all selected Ev directions; a separate target is entered for Camera (EC).",
+"Kamera (EC)": "Camera (EC)",
+})
+EN_DYN += [
+("Yeniden olculuyor: Grid No {}", "Re-measuring: Grid No {}"),
+("Yeniden olculuyor - EC: Grid No {}", "Re-measuring - EC: Grid No {}"),
+("Yeniden olculuyor (Yatay): Grid No {}", "Re-measuring (Horizontal): Grid No {}"),
+("Grid No {} ({}/{}) - Problar", "Grid No {} ({}/{}) - Probes"),
+("EC (270->Kamera): Grid No {}", "EC (270->Camera): Grid No {}"),
+]
+
 _PHR = sorted(EN_PHRASES, key=lambda p: -len(p[0]))
 _DYN = []
 for _tr, _en in EN_DYN:

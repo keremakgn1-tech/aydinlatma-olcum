@@ -861,7 +861,7 @@ def camera_cone(p, x0, y0, PW, PH):
     p.line(cx, ly, x0 + PW * .06, y0 + PH); p.line(cx, ly, x0 + PW * .94, y0 + PH); p.set_dash_pattern()
 
 
-def grid_diagram(p, t, R, C, seq, L, W, fiba=False, ppa=None, plain=False, v2=False):
+def grid_diagram(p, t, R, C, seq, L, W, fiba=False, ppa=None, plain=False, v2=False, cam=None):
     PW = 144; PH = PW * (W / L) if L else 93; PH = min(PH, 100); x0, y0 = 34, 62; dx, dy = PW / max(R - 1, 1), PH / max(C - 1, 1)
     p.rr(x0 - 4, y0 - 4, PW + 8, PH + 8, 3, (255, 255, 255), LINE)
     if plain:
@@ -886,7 +886,7 @@ def grid_diagram(p, t, R, C, seq, L, W, fiba=False, ppa=None, plain=False, v2=Fa
         p.set_draw_color(*BRAND); p.set_line_width(.28)
         p.set_fill_color(*(YEL if i == 0 else (BRAND if i == len(pts) - 1 else (255, 255, 255)))); p.ellipse(x - rad, y - rad, 2 * rad, 2 * rad, "DF")
         p.txt(x - rad, y - fs * .17, 2 * rad, fs * .35, str(i + 1), "B", fs, (255, 255, 255) if i == len(pts) - 1 else INK, "C")
-    dir_labels(p, x0, y0, PW, PH, 4, cam_label=(t("cam_pos") if fiba else None), cam_above=True)
+    dir_labels(p, x0, y0, PW, PH, 4, cam_label=(t("cam_pos") if (fiba if cam is None else cam) else None), cam_above=True)
     return x0, y0, PW, PH
 
 
@@ -1163,9 +1163,11 @@ def build_free_pdf(data, lang, assets_dir, out_path):
     checks = data["checks"]; has_t = data["has_targets"]
     name = proj.get("name") or "-"; p = Rep(name, assets_dir, t); p.custom_logo = data.get("logo"); gn = {rc: i + 1 for i, rc in enumerate(seq)}
     Ld, Wd = _num(fi.get("pitch_length")), _num(fi.get("pitch_width")); L = Ld or float(R); W = Wd or float(C)
-    plane_name = {k: t("p_" + k) for k in PLANE_KEYS}; incomplete = data["measured_count"] < data["total_points"]
+    plane_name = {k: t("p_" + k) for k in PLANE_KEYS + ["EC"]}; incomplete = data["measured_count"] < data["total_points"]
+    has_ec = "EC" in probes   # Serbest + Kamera (EC): 270 probu kameraya cevrilerek alinan ikinci olcum
+    head_keys = [k for k in probes if k != "EC"] + (["Ev270"] if has_ec and "Ev270" not in probes else [])
     cover_page(p, t, name, t("rep_title"), t("chip_free"), proj.get("date"), proj.get("location"), proj.get("prepared_by") or fi.get("inspector_name"), ph["cover"])
-    cover_sheet(p, t, proj, fi, t("no_std"), f"{R} x {C}  ·  {data['total_points']} {t('points')}", free=True, head_keys=probes)
+    cover_sheet(p, t, proj, fi, t("no_std"), f"{R} x {C}  ·  {data['total_points']} {t('points')}", free=True, head_keys=head_keys)
 
     # --- sonuc ozeti
     p.newpage(t("free_title"), t("free_sub", date=proj.get("date") or "-", n=data["measured_count"], t=data["total_points"]))
@@ -1204,7 +1206,7 @@ def build_free_pdf(data, lang, assets_dir, out_path):
 
     # --- izgara + sira
     p.newpage(t("grid_title"), t("grid_sub"))
-    x0, y0, PW, PH = grid_diagram(p, t, R, C, seq, L, W, plain=True)
+    x0, y0, PW, PH = grid_diagram(p, t, R, C, seq, L, W, plain=True, cam=has_ec)
     yy = y0 + PH + 16
     if Ld and Wd:
         p.txt(x0, yy, PW, 4, t("spacing", L=f"{Ld:g}", a=R - 1, sa=f"{Ld / max(R - 1, 1):.3f}".rstrip("0").rstrip("."), W=f"{Wd:g}", b=C - 1, sb=f"{Wd / max(C - 1, 1):.3f}".rstrip("0").rstrip(".")), "", 7, GRAY, "C"); yy += 12
@@ -1212,8 +1214,8 @@ def build_free_pdf(data, lang, assets_dir, out_path):
 
     # --- ham veri (yalnizca secilen problar)
     rows_all = [(i + 1, meas[i]["values"]) for i in range(len(seq)) if i in meas]
-    k = len(probes); cwid = max(14, min(20, 76 // k)); WD = [14] + [cwid] * k
-    lab = {"Eh": "Eh", "Ev0": "Ev 0°", "Ev90": "Ev 90°", "Ev180": "Ev 180°", "Ev270": "Ev 270°"}
+    k = len(probes); cwid = max(11, min(20, 76 // k)); WD = [14] + [cwid] * k   # 6 sutunda (5 prob + EC) iki yari tablo cakismasin
+    lab = {"Eh": "Eh", "Ev0": "Ev 0°", "Ev90": "Ev 90°", "Ev180": "Ev 180°", "Ev270": "Ev 270°", "EC": "EC"}
     heads = ["Grid"] + [lab[x] for x in probes]; per_page = 96
     for pg in range(0, max(len(rows_all), 1), per_page):
         chunk = rows_all[pg:pg + per_page]; half = (len(chunk) + 1) // 2
@@ -1237,7 +1239,8 @@ def build_free_pdf(data, lang, assets_dir, out_path):
         p.newpage(f"{t('map_title')}  ·  {plane_name[title]}", t("map_sub"))
         g = {(d["r"], d["c"]): d["values"].get(title) for d in meas.values()}
         cw = min(14.5, 168 / R); ch = min(14.5, 118 / C); x0 = (210 - R * cw) / 2; y0 = 56
-        lo, hi = heatmap(p, g, R, C, x0, y0, cw, ch, gn); dir_labels(p, x0, y0, R * cw, C * ch)
+        lo, hi = heatmap(p, g, R, C, x0, y0, cw, ch, gn)
+        dir_labels(p, x0, y0, R * cw, C * ch, 0, cam_label=(t("cam_pos") if title == "EC" else None))   # EC haritasinda kamera 270 tarafinda
         legend_bar(p, 70, y0 + C * ch + 12, 70, lo, hi)
         ck = {c["key"]: c for c in checks.get(title, [])}
         def rq(key, isnum):
