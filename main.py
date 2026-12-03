@@ -1730,11 +1730,11 @@ class MeasureScreen(Screen):
             return
 
         # Olculen degerler virgulden sonraki kismiyla karisik gorunuyordu -
-        # bir sonraki tam sayiya (tavana) yuvarlayarak sade tam sayilar
-        # olarak saklıyoruz. Bu, TEK bir noktada yapiliyor ki tablo, isi
-        # haritasi ve tum hesaplamalar hep AYNI, tutarli degeri gorsun.
+        # EN YAKIN tam sayiya (0,5 ve ustu yukari) yuvarlayarak sade tam
+        # sayilar olarak saklıyoruz. Bu, TEK bir noktada yapiliyor ki tablo,
+        # isi haritasi ve tum hesaplamalar hep AYNI, tutarli degeri gorsun.
         if data:
-            data = {k: (math.ceil(v) if isinstance(v, (int, float)) else v)
+            data = {k: (int(math.floor(v + 0.5)) if isinstance(v, (int, float)) else v)
                      for k, v in data.items()}
 
         if self._fiba_round2_active():
@@ -6229,7 +6229,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v47"
+    APP_VERSION = "v48"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)
