@@ -18,10 +18,7 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.scrollview import ScrollView
-from kivy.uix.label import Label
-from kivy.uix.button import Button
-from kivy.uix.textinput import TextInput
-from kivy.uix.popup import Popup
+from kivy.uix.popup import Popup as _KPopup
 from kivy.uix.screenmanager import ScreenManager, Screen, NoTransition
 from kivy.uix.widget import Widget
 from kivy.uix.image import Image
@@ -30,6 +27,77 @@ from kivy.uix.scatter import Scatter
 from kivy.graphics.texture import Texture
 from kivy.graphics import Color, RoundedRectangle, Rectangle, Line, Ellipse, Triangle
 from kivy.metrics import sp, dp
+from kivy.core.text import LabelBase
+from kivy.uix.label import Label as _KLabel
+from kivy.uix.button import Button as _KButton
+from kivy.uix.textinput import TextInput as _KTextInput
+import i18n
+from i18n import tx
+
+
+class Popup(_KPopup):
+    """Tum pencereler icin daha hafif arka karartma (varsayilan %70 cok agirdi)."""
+    def __init__(self, **kwargs):
+        kwargs.setdefault("overlay_color", (0, 0, 0, 0.42))
+        super().__init__(**kwargs)
+
+
+class _TxMixin:
+    """Etiket/dugme metinlerini (ve metin kutusu ipuclarini) cizilmeden once gecerli
+    uygulama diline cevirir. tx() idempotent oldugundan tekrar tekrar uygulanmasi zararsizdir."""
+    def _tx_init(self, kwargs, key):
+        if isinstance(kwargs.get(key), str):
+            kwargs[key] = tx(kwargs[key])
+
+    def _tx_watch(self, key):
+        def on_change(inst, value, key=key):
+            if isinstance(value, str):
+                new = tx(value)
+                if new != value:
+                    setattr(inst, key, new)
+        self.bind(**{key: on_change})
+
+
+class Label(_TxMixin, _KLabel):
+    def __init__(self, **kwargs):
+        self._tx_init(kwargs, "text")
+        # Sabit 300dp'lik text_size, genis kartlarda metni ortaya kaydiriyordu (hizasizlik):
+        # bunun yerine etiketin GERCEK genisligine baglanir.
+        _fit = kwargs.get("text_size") is not None and kwargs["text_size"][1] is None \
+            and any(abs(kwargs["text_size"][0] - dp(v)) < 1 for v in (200, 288, 300))
+        if _fit:
+            kwargs.pop("text_size")
+        super().__init__(**kwargs)
+        if _fit:
+            self.bind(width=lambda i, w: setattr(i, "text_size", (w, None)))
+        self._tx_watch("text")
+
+
+class Button(_TxMixin, _KButton):
+    def __init__(self, **kwargs):
+        self._tx_init(kwargs, "text")
+        super().__init__(**kwargs)
+        self._tx_watch("text")
+
+
+class TextInput(_TxMixin, _KTextInput):
+    def __init__(self, **kwargs):
+        self._tx_init(kwargs, "hint_text")
+        super().__init__(**kwargs)
+        self._tx_watch("hint_text")
+
+# Poppins: Turkce karakterleri (c s g i O U) eksiksiz destekler ve rapor PDF'iyle ayni
+# yazi tipidir. Kivy'nin varsayilan "Roboto" adini bununla degistirerek TUM arayuz
+# (etiket, dugme, metin kutusu) otomatik olarak Poppins ile cizilir.
+try:
+    _FD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+    LabelBase.register(name="Roboto",
+                       fn_regular=os.path.join(_FD, "Poppins-Regular.ttf"),
+                       fn_bold=os.path.join(_FD, "Poppins-Bold.ttf"),
+                       fn_italic=os.path.join(_FD, "Poppins-Regular.ttf"),
+                       fn_bolditalic=os.path.join(_FD, "Poppins-Bold.ttf"))
+except Exception:
+    pass
 
 
 def lighten(color, amount=0.12):
@@ -54,26 +122,27 @@ RED_TXT = (0.88, 0.48, 0.48, 1)
 
 # --- YENI: Gunduz/Gece Modu tema sistemi ---
 DARK_PALETTE = {
-    "BG": (0.06, 0.06, 0.07, 1), "CARD": (0.10, 0.10, 0.12, 1),
-    "CARD_LIGHT": (0.19, 0.19, 0.23, 1), "BORDER": (0.26, 0.26, 0.30, 1),
-    "TEXT": (0.91, 0.91, 0.92, 1), "TEXT_MUTED": (0.54, 0.54, 0.58, 1),
-    "ACCENT": (0.35, 0.61, 0.85, 1), "SUCCESS": (0.18, 0.55, 0.34, 1),
-    "SUCCESS_TINT": (0.09, 0.20, 0.12, 1), "DANGER": (0.75, 0.25, 0.28, 1),
-    "GREEN_TXT": (0.36, 0.79, 0.54, 1), "RED_TXT": (0.88, 0.48, 0.48, 1),
-    "NAV_BG": (0.09, 0.09, 0.10, 1),
-    "ROW_A": (0.082, 0.082, 0.094, 1), "ROW_B": (0.102, 0.102, 0.122, 1),
-    "HEADER_BG": (0.13, 0.13, 0.15, 1), "DANGER_TINT": (0.22, 0.09, 0.10, 1),
+    "BG": (0.07, 0.07, 0.08, 1), "CARD": (0.11, 0.11, 0.12, 1),
+    "CARD_LIGHT": (0.17, 0.17, 0.19, 1), "BORDER": (0.23, 0.23, 0.26, 1),
+    "TEXT": (0.93, 0.93, 0.94, 1), "TEXT_MUTED": (0.56, 0.57, 0.60, 1),
+    "ACCENT": (0.97, 0.88, 0.0, 1), "SUCCESS": (0.14, 0.50, 0.28, 1),
+    "SUCCESS_TINT": (0.09, 0.20, 0.12, 1), "DANGER": (0.72, 0.22, 0.24, 1),
+    "GREEN_TXT": (0.36, 0.79, 0.54, 1), "RED_TXT": (0.92, 0.50, 0.50, 1),
+    "NAV_BG": (0.09, 0.09, 0.10, 1), "YEL": (0.97, 0.88, 0.0, 1),
+    "ROW_A": (0.09, 0.09, 0.10, 1), "ROW_B": (0.115, 0.115, 0.13, 1),
+    "HEADER_BG": (0.15, 0.15, 0.17, 1), "DANGER_TINT": (0.22, 0.09, 0.10, 1),
 }
+# Gunduz: SAH kurumsal renkleri - antrasit (#404041) + sari (#F8E000); rapor PDF'iyle ayni palet.
 LIGHT_PALETTE = {
-    "BG": (0.95, 0.95, 0.96, 1), "CARD": (0.99, 0.99, 1.00, 1),
-    "CARD_LIGHT": (0.89, 0.89, 0.92, 1), "BORDER": (0.78, 0.78, 0.82, 1),
-    "TEXT": (0.10, 0.10, 0.12, 1), "TEXT_MUTED": (0.40, 0.40, 0.45, 1),
-    "ACCENT": (0.14, 0.40, 0.70, 1), "SUCCESS": (0.14, 0.48, 0.30, 1),
-    "SUCCESS_TINT": (0.85, 0.94, 0.87, 1), "DANGER": (0.70, 0.16, 0.18, 1),
-    "GREEN_TXT": (0.12, 0.50, 0.28, 1), "RED_TXT": (0.68, 0.16, 0.16, 1),
-    "NAV_BG": (0.91, 0.91, 0.94, 1),
-    "ROW_A": (0.97, 0.97, 0.99, 1), "ROW_B": (0.93, 0.93, 0.96, 1),
-    "HEADER_BG": (0.86, 0.86, 0.90, 1), "DANGER_TINT": (0.96, 0.87, 0.87, 1),
+    "BG": (0.957, 0.957, 0.949, 1), "CARD": (1.0, 1.0, 1.0, 1),
+    "CARD_LIGHT": (0.914, 0.918, 0.925, 1), "BORDER": (0.898, 0.906, 0.922, 1),
+    "TEXT": (0.122, 0.137, 0.157, 1), "TEXT_MUTED": (0.42, 0.447, 0.502, 1),
+    "ACCENT": (0.251, 0.251, 0.255, 1), "SUCCESS": (0.106, 0.42, 0.18, 1),
+    "SUCCESS_TINT": (0.851, 0.949, 0.816, 1), "DANGER": (0.667, 0.118, 0.118, 1),
+    "GREEN_TXT": (0.106, 0.42, 0.18, 1), "RED_TXT": (0.667, 0.118, 0.118, 1),
+    "NAV_BG": (1.0, 1.0, 1.0, 1), "YEL": (0.973, 0.878, 0.0, 1),
+    "ROW_A": (1.0, 1.0, 1.0, 1), "ROW_B": (0.969, 0.969, 0.961, 1),
+    "HEADER_BG": (0.914, 0.918, 0.925, 1), "DANGER_TINT": (0.988, 0.847, 0.847, 1),
 }
 CURRENT_THEME = "light"
 NAV_BG = DARK_PALETTE["NAV_BG"]
@@ -105,6 +174,21 @@ def load_saved_theme():
         return "light"
 
 
+def load_saved_lang():
+    """Kayitli uygulama dili ("tr"/"en"); dosya yoksa/bozuksa Turkce."""
+    try:
+        app = App.get_running_app()
+        path = os.path.join(app.user_data_dir, "aydinlatma_session.json")
+        if not os.path.exists(path):
+            return "tr"
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return "en" if data.get("app_lang") == "en" else "tr"
+    except Exception:
+        return "tr"
+
+
+YEL = DARK_PALETTE["YEL"]
 ROW_A = DARK_PALETTE["ROW_A"]
 ROW_B = DARK_PALETTE["ROW_B"]
 HEADER_BG = DARK_PALETTE["HEADER_BG"]
@@ -372,6 +456,14 @@ def delete_report_photo_files(rp):
         pass
 
 
+def screen_title(text):
+    """Ekran basligi: sola hizali, kalin (tasarim: sade, kurumsal)."""
+    lbl = Label(text=text, font_size=sp(21), bold=True, color=TEXT, size_hint_y=None, height=dp(36),
+                halign="left", valign="middle")
+    lbl.bind(size=lambda i, v: setattr(i, "text_size", v))
+    return lbl
+
+
 class PopupContent(BoxLayout):
     """Popup icerigi icin KENDI cizdigimiz temaya-uyumlu arka plan.
     Kivy'nin yerlesik Popup.background_color'i guvenilir calismadigi
@@ -489,12 +581,12 @@ class TabIcon(Widget):
 
     def set_active(self, active):
         self.active = active
-        self.color_instr.rgba = ACCENT if active else TEXT_MUTED
+        self.color_instr.rgba = TEXT if active else TEXT_MUTED
 
     def _redraw(self, *a):
         self.canvas.clear()
         with self.canvas:
-            self.color_instr = Color(*(ACCENT if self.active else TEXT_MUTED))
+            self.color_instr = Color(*(TEXT if self.active else TEXT_MUTED))
             x, y, w, h = self.x, self.y, self.width, self.height
             if self.kind == "measure":
                 Line(circle=(x + w / 2, y + h * 0.62, w * 0.32), width=1.6)
@@ -531,9 +623,9 @@ class NavButton(BoxLayout):
         super().__init__(orientation="vertical", **kwargs)
         self.on_press_cb = on_press
         with self.canvas.before:
-            self.bg_instr = Color(*CARD_LIGHT)
+            self.bg_instr = Color(*YEL)
             self.bg_instr.a = 0.0  # baslangicta aktif degil - gorunmez
-            self.bg_rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[12])
+            self.bg_rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[2])
         self.bind(pos=self._update_bg, size=self._update_bg)
         self.icon = TabIcon(kind)
         icon_wrap = BoxLayout(size_hint_y=0.6)
@@ -545,9 +637,10 @@ class NavButton(BoxLayout):
         self.add_widget(self.label)
 
     def _update_bg(self, *a):
-        inset_x, inset_y = dp(4), dp(4)
-        self.bg_rect.pos = (self.x + inset_x, self.y + inset_y)
-        self.bg_rect.size = (self.width - 2 * inset_x, self.height - 2 * inset_y)
+        # aktif sekmede ust kenarda ince SARI cizgi
+        bar_w = min(dp(36), self.width * 0.5)
+        self.bg_rect.pos = (self.center_x - bar_w / 2, self.top - dp(3))
+        self.bg_rect.size = (bar_w, dp(3))
 
     def on_touch_down(self, touch):
         if self.collide_point(*touch.pos):
@@ -557,7 +650,8 @@ class NavButton(BoxLayout):
 
     def set_active(self, active):
         self.icon.set_active(active)
-        self.label.color = ACCENT if active else TEXT_MUTED
+        self.label.color = TEXT if active else TEXT_MUTED
+        self.label.bold = bool(active)
         self.bg_instr.a = 1.0 if active else 0.0
 
 
@@ -889,6 +983,7 @@ class MeasureScreen(Screen):
             "org_phone_email": ORG_PHONE_EMAIL, "inspector_name": INSPECTOR_NAME,
         }
         self.report_language = "tr"  # "tr" veya "en" - PDF raporunun dili
+        self.report_logo = ""  # kullanicinin sectigi rapor logosu (bos = varsayilan SAH logosu)
         self.free_probes = ["Eh"]  # Serbest olcum: hangi problar olculuyor / raporda yer alir
         self.free_targets = {}  # Serbest olcum: ISTEGE BAGLI hedefler (bos = karsilastirma yok)
         self.report_photos = new_report_photos()  # rapora eklenecek fotograflar (galeriden)
@@ -932,6 +1027,7 @@ class MeasureScreen(Screen):
             "project_info": self.project_info,
             "fifa_info": self.fifa_info,
             "report_language": self.report_language,
+            "report_logo": self.report_logo,
             "free_probes": self.free_probes,
             "free_targets": self.free_targets,
             "report_photos": self.report_photos,
@@ -944,6 +1040,7 @@ class MeasureScreen(Screen):
             "pi_ip": self.pi_ip,
             "pi_port": self.pi_port,
             "theme": CURRENT_THEME,
+            "app_lang": i18n.get_lang(),
             "saved_at": datetime.now().isoformat(),
         }
 
@@ -979,6 +1076,8 @@ class MeasureScreen(Screen):
         self.project_info.update(data.get("project_info", {}))
         self.fifa_info.update(data.get("fifa_info", {}))
         self.report_language = data.get("report_language", self.report_language)
+        _lg = data.get("report_logo", self.report_logo)
+        self.report_logo = _lg if (_lg and os.path.exists(_lg)) else ""
         self.free_probes = data.get("free_probes", self.free_probes) or ["Eh"]
         self.free_targets = data.get("free_targets", self.free_targets) or {}
         if "report_photos" in data:
@@ -1160,8 +1259,10 @@ class MeasureScreen(Screen):
     def _open_free_settings_popup(self, on_done=None):
         """Serbest olcum: hangi problar olculur + ISTEGE BAGLI hedef degerler."""
         content = PopupContent(padding=dp(16), spacing=dp(10))
-        content.add_widget(Label(text="Serbest Olcum Ayarlari", font_size=sp(17), bold=True, color=TEXT,
-                                  size_hint_y=None, height=dp(28)))
+        _t = Label(text="Serbest Olcum Ayarlari", font_size=sp(17), bold=True, color=TEXT,
+                   size_hint_y=None, height=dp(28), halign="left", valign="middle")
+        _t.bind(size=lambda i, v: setattr(i, "text_size", v))
+        content.add_widget(_t)
         scroll = ScrollView(size_hint=(1, 1))
         form = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8), padding=[0, dp(4), 0, dp(4)])
         form.bind(minimum_height=form.setter("height"))
@@ -1932,8 +2033,8 @@ class LevelCard(BoxLayout):
         self.toggle_label = Label(text="Tum Detaylar (Bakim, Kamasma, Titresim..)  v",
                                    font_size=sp(11.5), color=ACCENT, bold=True,
                                    halign="left", valign="middle",
-                                   text_size=(dp(288), dp(26)),
                                    size_hint_y=None, height=dp(26))
+        self.toggle_label.bind(size=lambda i, v: setattr(i, "text_size", v))
         self.add_widget(self.toggle_label)
 
         self.extra_label = Label(text="", font_size=sp(11.5), color=TEXT_MUTED,
@@ -1994,19 +2095,27 @@ class StandardsScreen(Screen):
 
         root = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(12))
 
-        root.add_widget(Label(text="Standartlar", font_size=sp(20), bold=True, color=TEXT,
-                               size_hint_y=None, height=dp(32)))
+        root.add_widget(screen_title("Standartlar"))
 
         # --- Aktif standart karti ---
-        self.active_card = Card(bg_color=SUCCESS_TINT, radius=14, border_color=SUCCESS,
-                                 size_hint_y=None, height=dp(54), padding=[dp(16), 0, dp(16), 0])
-        active_row = BoxLayout()
-        active_row.add_widget(Label(text="Aktif standart", font_size=sp(13),
-                                     color=SUCCESS, size_hint_x=0.5))
+        self.active_card = Card(bg_color=CARD, radius=14, size_hint_y=None, height=dp(50),
+                                 padding=[dp(14), 0, dp(16), 0], spacing=dp(8))
+        dot = Widget(size_hint=(None, None), size=(dp(10), dp(10)), pos_hint={"center_y": 0.5})
+        with dot.canvas:
+            Color(*YEL)
+            _dot_el = Ellipse(pos=dot.pos, size=dot.size)
+        dot.bind(pos=lambda i, v, e=_dot_el: setattr(e, "pos", v), size=lambda i, v, e=_dot_el: setattr(e, "size", v))
+        dot_wrap = AnchorLayout(size_hint_x=None, width=dp(12), anchor_x="center", anchor_y="center")
+        dot_wrap.add_widget(dot)
+        self.active_card.add_widget(dot_wrap)
+        act_lbl = Label(text="Aktif standart", font_size=sp(12.5), color=TEXT_MUTED, halign="left",
+                        valign="middle")
+        act_lbl.bind(size=lambda i, v: setattr(i, "text_size", v))
+        self.active_card.add_widget(act_lbl)
         self.active_label = Label(text=f"{measure_screen.org} · {measure_screen.level}",
-                                   font_size=sp(15), bold=True, color=TEXT)
-        active_row.add_widget(self.active_label)
-        self.active_card.add_widget(active_row)
+                                   font_size=sp(15), bold=True, color=TEXT, halign="right", valign="middle")
+        self.active_label.bind(size=lambda i, v: setattr(i, "text_size", v))
+        self.active_card.add_widget(self.active_label)
         root.add_widget(self.active_card)
 
         # --- Organizasyon secici ---
@@ -2470,8 +2579,7 @@ class ControlScreen(Screen):
         self.label_font_size = 12.5
 
         self.root_box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
-        self.root_box.add_widget(Label(text="Sonuc", font_size=sp(20), bold=True,
-                                        color=TEXT, size_hint_y=None, height=dp(32)))
+        self.root_box.add_widget(screen_title("Sonuc"))
 
         # --- Veri seti secici (Eh / Ev0 / Ev90 / Ev180 / Ev270) ---
         selector_row = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(4))
@@ -3069,8 +3177,7 @@ class ReportScreen(Screen):
         self.measure_screen = measure_screen
 
         self.root_box = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
-        self.root_box.add_widget(Label(text="Rapor", font_size=sp(20), bold=True, color=TEXT,
-                                        size_hint_y=None, height=dp(32)))
+        self.root_box.add_widget(screen_title("Rapor"))
 
         self.content_area = BoxLayout(orientation="vertical", spacing=dp(10), size_hint_y=None)
         self.content_area.bind(minimum_height=self.content_area.setter("height"))
@@ -3385,13 +3492,13 @@ class ReportScreen(Screen):
             pass
         return d
 
-    def _ingest_image_bytes(self, raw):
+    def _ingest_image_bytes(self, raw, logo=False):
         """Galeriden gelen fotografi uygulama klasorune KUCULTEREK kaydeder
         (EXIF yonu duzeltilir, en uzun kenar 1800 px, JPEG). Cok yuksek cozunurluklu
         (ornegin 200 MP) fotograflar da islenir. Okunamazsa ISTISNA firlatir -
         bozuk/ham dosya ASLA kaydedilmez."""
         import io, time, random
-        dest = os.path.join(self._photo_dir(), f"ph_{int(time.time() * 1000)}_{random.randint(100, 999)}.jpg")
+        dest = os.path.join(self._photo_dir(), f"{'logo' if logo else 'ph'}_{int(time.time() * 1000)}_{random.randint(100, 999)}.jpg")
         err = None
         try:
             from PIL import Image, ImageOps
@@ -3401,9 +3508,16 @@ class ReportScreen(Screen):
                 im.draft("RGB", (2400, 2400))  # JPEG'i kucuk olcekte coz: hizli ve az bellek
             except Exception:
                 pass
-            im = ImageOps.exif_transpose(im).convert("RGB")
-            im.thumbnail((1800, 1800))
-            im.save(dest, "JPEG", quality=85)
+            im = ImageOps.exif_transpose(im)
+            if logo:
+                # seffaf (PNG) logolar siyah kalmasin: beyaz zemine oturt
+                im = im.convert("RGBA")
+                bg = Image.new("RGBA", im.size, (255, 255, 255, 255))
+                bg.alpha_composite(im)
+                im = bg
+            im = im.convert("RGB")
+            im.thumbnail((900, 900) if logo else (1800, 1800))
+            im.save(dest, "JPEG", quality=92 if logo else 85)
             return dest
         except Exception as e:
             err = e
@@ -3440,14 +3554,14 @@ class ReportScreen(Screen):
                 pass
             raise RuntimeError(f"{type(err).__name__ if err else ''}: {err} / {type(e2).__name__}: {e2}")
 
-    def _pick_images(self, multiple, on_paths):
+    def _pick_images(self, multiple, on_paths, logo=False):
         """Galeriden (Android sistem secicisi) fotograf secer; on_paths(liste) ana is
         parcaciginda cagrilir. Android disinda basit bir dosya secici acilir."""
         try:
             from jnius import autoclass
             from android import activity as android_activity
         except Exception:
-            self._desktop_image_chooser(multiple, on_paths)
+            self._desktop_image_chooser(multiple, on_paths, logo=logo)
             return
         try:
             Intent = autoclass("android.content.Intent")
@@ -3466,7 +3580,7 @@ class ReportScreen(Screen):
                 paths = []; fails = []
                 for uri in uris:
                     try:
-                        paths.append(self._ingest_image_bytes(read_uri(uri)))
+                        paths.append(self._ingest_image_bytes(read_uri(uri), logo=logo))
                     except Exception as e:
                         fails.append(str(e))
 
@@ -3507,7 +3621,7 @@ class ReportScreen(Screen):
         except Exception as e:
             self._show_message_popup("Fotograf Hatasi", f"Galeri acilamadi:\n{e}")
 
-    def _desktop_image_chooser(self, multiple, on_paths):
+    def _desktop_image_chooser(self, multiple, on_paths, logo=False):
         from kivy.uix.filechooser import FileChooserListView
         content = PopupContent(padding=dp(12), spacing=dp(8))
         chooser = FileChooserListView(path=os.path.expanduser("~"), multiselect=bool(multiple),
@@ -3522,7 +3636,7 @@ class ReportScreen(Screen):
             for fp in chooser.selection:
                 try:
                     with open(fp, "rb") as f:
-                        paths.append(self._ingest_image_bytes(f.read()))
+                        paths.append(self._ingest_image_bytes(f.read(), logo=logo))
                 except Exception as e:
                     fails.append(str(e))
             popup.dismiss()
@@ -3542,8 +3656,10 @@ class ReportScreen(Screen):
         rp = ms.report_photos
         std = ms.org in ("FIFA", "UEFA")
         content = PopupContent(padding=dp(16), spacing=dp(10))
-        content.add_widget(Label(text="Rapor Fotograflari", font_size=sp(17), bold=True, color=TEXT,
-                                  size_hint_y=None, height=dp(28)))
+        _t = Label(text="Rapor Fotograflari", font_size=sp(17), bold=True, color=TEXT,
+                   size_hint_y=None, height=dp(28), halign="left", valign="middle")
+        _t.bind(size=lambda i, v: setattr(i, "text_size", v))
+        content.add_widget(_t)
         scroll = ScrollView(size_hint=(1, 1))
         form = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(10),
                           padding=[0, dp(4), 0, dp(4)])
@@ -4287,6 +4403,7 @@ class ReportScreen(Screen):
                     report_pdf.build_match_pdf(data, lang, STANDARDS, base, fpath)
 
             data["photos"] = dict(ms.report_photos)
+            data["logo"] = ms.report_logo if (ms.report_logo and os.path.exists(ms.report_logo)) else ""
             if not fiba and not free:
                 mod = {}
                 for k_ in ("Eh", "Ev0", "Ev90", "Ev180", "Ev270"):
@@ -5062,11 +5179,7 @@ class ReportScreen(Screen):
             self._export_excel_free()
             return
         if ms.org == "FIBA":
-            self._show_message_popup(
-                "Excel (FIBA)",
-                "FIBA standardi icin Excel disa aktarma yakinda eklenecek.\n"
-                "Sonuclari su an icin Rapor sekmesinde goruntuleyebilir\n"
-                "veya 'Verileri Disa Aktar' ile ham veriyi yedekleyebilirsiniz.")
+            self._export_excel_fiba()
             return
         data = self._compute_report_data()
         if not data:
@@ -5717,6 +5830,118 @@ class ReportScreen(Screen):
         export_row.add_widget(excel_btn)
         self.content_area.add_widget(export_row)
 
+    def _export_excel_fiba(self):
+        """FIBA (PPA/TPA) sonuclarini Excel'e yazar: Ozet + Ham Veri sayfalari."""
+        data = self._compute_fiba_report_data()
+        if not data:
+            self._show_message_popup("Excel", "Once olcum girin, sonra rapor disa aktarilabilir.")
+            return
+        try:
+            import openpyxl
+            from openpyxl.styles import Font, PatternFill
+        except Exception as e:
+            self._show_message_popup(
+                "Excel Kutuphanesi Sorunu",
+                f"'openpyxl' kutuphanesi yuklenemedi.\n\nTeknik detay:\n{type(e).__name__}: {e}")
+            return
+        try:
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = "Ozet"
+            bold = Font(bold=True)
+            hdr = PatternFill("solid", fgColor="E6E6E6")
+            green = Font(bold=True, color="148238")
+            red = Font(bold=True, color="B41E1E")
+            ws.cell(row=1, column=1, value="AYDINLATMA OLCUM RAPORU - FIBA (PPA / TPA)").font = Font(bold=True, size=14)
+            row = 3
+            proj = data["project_info"]
+            for label, key in [("Stadyum/Tesis", "name"), ("Ulke / Sehir", "location"),
+                                ("Olcum Tarihi", "date"), ("Hazirlayan", "prepared_by")]:
+                ws.cell(row=row, column=1, value=label).font = bold
+                ws.cell(row=row, column=2, value=proj.get(key, "") or "-")
+                row += 1
+            ws.cell(row=row, column=1, value="Izgara").font = bold
+            ws.cell(row=row, column=2, value=f"{data['rows_count']} x {data['cols_count']}  |  "
+                                             f"{data['measured_count']}/{data['total_points']} nokta")
+            row += 1
+            ws.cell(row=row, column=1, value="PPA kenar payi (halka)").font = bold
+            ws.cell(row=row, column=2, value=data["ppa_margin"])
+            row += 2
+            c = ws.cell(row=row, column=1,
+                        value="KRITERLERI KARSILIYOR" if data["all_pass"] else "KRITERLERI KARSILAMIYOR")
+            c.font = green if data["all_pass"] else red
+            row += 2
+
+            def head(r, labels):
+                for j, h in enumerate(labels, start=1):
+                    cc = ws.cell(row=r, column=j, value=h)
+                    cc.font = bold
+                    cc.fill = hdr
+
+            def put(r, name, m, ok):
+                vals = [name]
+                for k in ("avg", "min", "max"):
+                    vals.append(round(m[k]) if m.get(k) is not None else "")
+                for k in ("u1", "u2"):
+                    vals.append(round(m[k], 2) if m.get(k) is not None else "")
+                vals.append("UYGUN" if ok else "UYGUN DEGIL")
+                for j, v in enumerate(vals, start=1):
+                    cc = ws.cell(row=r, column=j, value=v)
+                    if j == 7:
+                        cc.font = green if ok else red
+
+            for zone in ("PPA", "TPA"):
+                z = data["zones"].get(zone)
+                ws.cell(row=row, column=1, value=("PPA - Ana Oyun Alani" if zone == "PPA"
+                                                   else "TPA - Toplam Oyun Alani")).font = Font(bold=True, size=12)
+                row += 1
+                if not z:
+                    ws.cell(row=row, column=1, value="Bu bolgede olcum yok")
+                    row += 2
+                    continue
+                head(row, ["Duzlem", "Ortalama", "Minimum", "Maksimum", "U1", "U2", "Sonuc"])
+                row += 1
+                put(row, "EC (Ana Kamera)", z["EC"], z["EC"]["ok"])
+                row += 1
+                for d_name, m in z["EV"]["per_direction"].items():
+                    put(row, "Ev " + d_name[2:], m, m["ok"])
+                    row += 1
+                ws.cell(row=row, column=1, value="Ev yonler arasi denge (min/maks)")
+                ws.cell(row=row, column=2, value=round(z["EV"]["dir_ratio"], 2))
+                ws.cell(row=row, column=7, value="UYGUN" if z["EV"]["dir_ratio_ok"] else "UYGUN DEGIL").font = \
+                    green if z["EV"]["dir_ratio_ok"] else red
+                row += 1
+                put(row, "Eh (Yatay)", z["EH"], z["EH"]["ok"])
+                row += 2
+            ws.column_dimensions["A"].width = 34
+            for col in "BCDEFG":
+                ws.column_dimensions[col].width = 13
+
+            ws2 = wb.create_sheet("Ham Veri")
+            cols = ["Grid No", "Satir", "Sutun", "Eh", "Ev0", "Ev90", "Ev180", "Ev270", "EC"]
+            for j, h in enumerate(cols, start=1):
+                cc = ws2.cell(row=1, column=j, value=h)
+                cc.font = bold
+                cc.fill = hdr
+            ms = self.measure_screen
+            for rr, idx in enumerate(sorted(data["raw_measurements"].keys()), start=2):
+                d = data["raw_measurements"][idx]
+                vals = d["values"]
+                ws2.cell(row=rr, column=1, value=idx + 1)
+                ws2.cell(row=rr, column=2, value=d.get("r", 0) + 1)
+                ws2.cell(row=rr, column=3, value=d.get("c", 0) + 1)
+                for j, k in enumerate(["Eh", "Ev0", "Ev90", "Ev180", "Ev270"], start=4):
+                    ws2.cell(row=rr, column=j, value=vals.get(k))
+                ws2.cell(row=rr, column=9, value=ms.ec_values.get(idx))
+            fname = f"aydinlatma_fiba_{datetime.now().strftime('%Y%m%d_%H%M%S')}.xlsx"
+            fpath = os.path.join(self._export_dir(), fname)
+            wb.save(fpath)
+            self._save_file_with_picker(
+                fpath, fname, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "Excel Kaydedildi")
+        except Exception as e:
+            self._show_message_popup("Excel Hatasi", f"Excel olusturulamadi:\n{type(e).__name__}: {e}")
+
     def _export_excel_free(self):
         data = self._compute_free_report_data()
         if not data:
@@ -6001,6 +6226,8 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
+    APP_VERSION = "v46"
+
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)
         self.measure_screen = measure_screen
@@ -6010,127 +6237,224 @@ class SettingsScreen(Screen):
             self.bg_rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[0])
         self.bind(pos=self._update_bg, size=self._update_bg)
 
-        outer = BoxLayout(orientation="vertical", padding=[dp(16), dp(50), dp(16), dp(16)],
-                           spacing=dp(14))
-
+        root = BoxLayout(orientation="vertical", padding=[dp(16), dp(46), dp(16), dp(0)], spacing=dp(6))
         title = Label(text="Ayarlar", font_size=sp(22), bold=True, color=TEXT,
-                       size_hint_y=None, height=dp(36), halign="left")
+                      size_hint_y=None, height=dp(40), halign="left", valign="middle")
         title.bind(size=lambda i, v: setattr(i, "text_size", v))
-        outer.add_widget(title)
+        root.add_widget(title)
 
-        # --- Gorunum bolumu ---
-        section_lbl = Label(text="GORUNUM", font_size=sp(12), color=TEXT_MUTED, bold=True,
-                             size_hint_y=None, height=dp(24), halign="left")
-        section_lbl.bind(size=lambda i, v: setattr(i, "text_size", v))
-        outer.add_widget(section_lbl)
+        self.scroll = ScrollView(do_scroll_x=False, bar_width=dp(3))
+        col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8),
+                        padding=[0, 0, 0, dp(16)])
+        col.bind(minimum_height=col.setter("height"))
+        self.scroll.add_widget(col)
+        root.add_widget(self.scroll)
+        self.add_widget(root)
+        self._col = col
 
-        theme_card = Card(bg_color=CARD, radius=12, size_hint_y=None, height=dp(64),
-                           padding=[dp(16), dp(0), dp(12), dp(0)])
-        theme_row = BoxLayout()
-        theme_label_box = BoxLayout(orientation="vertical")
-        theme_title = Label(text="Gece Modu" if CURRENT_THEME == "dark" else "Gunduz Modu",
-                             font_size=sp(15), color=TEXT, halign="left", valign="middle")
-        theme_title.bind(size=lambda i, v: setattr(i, "text_size", v))
-        theme_sub = Label(text="Sahada gun isiginda okunabilirlik icin Gunduz Modu'nu secin",
-                           font_size=sp(11.5), color=TEXT_MUTED, halign="left", valign="middle")
-        theme_sub.bind(size=lambda i, v: setattr(i, "text_size", v))
-        theme_label_box.add_widget(theme_title)
-        theme_label_box.add_widget(theme_sub)
-        theme_row.add_widget(theme_label_box)
+        def section(text, color=None):
+            l = Label(text=text, font_size=sp(11), color=color or TEXT_MUTED, bold=True,
+                      size_hint_y=None, height=dp(30), halign="left", valign="bottom")
+            l.bind(size=lambda i, v: setattr(i, "text_size", v))
+            col.add_widget(l)
 
-        self.theme_toggle_btn = FlatButton(
-            text="Gunduz" if CURRENT_THEME == "dark" else "Gece",
-            bg_color=ACCENT, font_size=sp(13), bold=True,
-            size_hint=(None, None), size=(dp(90), dp(40)))
-        self.theme_toggle_btn.bind(on_release=self._on_toggle_theme)
-        theme_btn_anchor = AnchorLayout(anchor_x="center", anchor_y="center",
-                                         size_hint_x=None, width=dp(90))
-        theme_btn_anchor.add_widget(self.theme_toggle_btn)
-        theme_row.add_widget(theme_btn_anchor)
-        theme_card.add_widget(theme_row)
-        outer.add_widget(theme_card)
+        def info(text, h=None, color=None):
+            l = Label(text=text, font_size=sp(11.5), color=color or TEXT_MUTED, size_hint_y=None,
+                      halign="left", valign="top")
+            l.bind(width=lambda i, w: setattr(i, "text_size", (w, None)))
+            l.bind(texture_size=lambda i, ts: setattr(i, "height", ts[1] + dp(4)))
+            col.add_widget(l)
+            return l
 
-        # --- Uygulama Hakkinda bolumu ---
-        about_section_lbl = Label(text="UYGULAMA", font_size=sp(12), color=TEXT_MUTED, bold=True,
-                                   size_hint_y=None, height=dp(24), halign="left")
-        about_section_lbl.bind(size=lambda i, v: setattr(i, "text_size", v))
-        outer.add_widget(about_section_lbl)
+        def segmented(options, current, on_select, width=dp(170)):
+            box = Card(bg_color=CARD_LIGHT, radius=10, border_color=None, size_hint=(None, None),
+                       size=(width, dp(38)), padding=dp(3), spacing=dp(3))
+            for val, text in options:
+                active = (val == current)
+                b = FlatButton(text=text, bg_color=(TEXT if active else CARD_LIGHT), radius=8,
+                               font_size=sp(12.5), bold=active)
+                if active:
+                    b.color = CARD
+                b.bind(on_release=lambda x, v=val: on_select(v))
+                box.add_widget(b)
+            return box
 
+        def setting_row(title_text, sub_text, right_widget, h=dp(64)):
+            card = Card(bg_color=CARD, radius=12, size_hint_y=None, height=h,
+                        padding=[dp(14), dp(6), dp(12), dp(6)], spacing=dp(8))
+            tb = BoxLayout(orientation="vertical")
+            t = Label(text=title_text, font_size=sp(14.5), color=TEXT, bold=True, halign="left", valign="bottom")
+            t.bind(size=lambda i, v: setattr(i, "text_size", v))
+            tb.add_widget(t)
+            if sub_text:
+                sl = Label(text=sub_text, font_size=sp(11), color=TEXT_MUTED, halign="left", valign="top")
+                sl.bind(size=lambda i, v: setattr(i, "text_size", v))
+                tb.add_widget(sl)
+            card.add_widget(tb)
+            anchor = AnchorLayout(anchor_x="right", anchor_y="center", size_hint_x=None,
+                                  width=right_widget.width)
+            anchor.add_widget(right_widget)
+            card.add_widget(anchor)
+            return card
+
+        # ---------------- GORUNUM ----------------
+        section("GORUNUM")
+        col.add_widget(setting_row(
+            "Tema", "Sahada Gunduz modu onerilir",
+            segmented([("light", "Gunduz"), ("dark", "Gece")], CURRENT_THEME, self._set_theme)))
+        col.add_widget(setting_row(
+            "Uygulama Dili", "Arayuz dilini secin",
+            segmented([("tr", "Turkce"), ("en", "English")], i18n.get_lang(), self._set_lang)))
+
+        # ---------------- RAPOR LOGOSU ----------------
+        section("RAPOR")
+        logo_card = Card(bg_color=CARD, radius=12, orientation="vertical", size_hint_y=None,
+                         padding=[dp(14), dp(12), dp(14), dp(12)], spacing=dp(10))
+        logo_card.bind(minimum_height=logo_card.setter("height"))
+        lt = Label(text="Rapor Logosu", font_size=sp(14.5), color=TEXT, bold=True, size_hint_y=None,
+                   height=dp(22), halign="left", valign="middle")
+        lt.bind(size=lambda i, v: setattr(i, "text_size", v))
+        logo_card.add_widget(lt)
+        ls = Label(text="Raporlarin kapak ve ust bilgisinde gorunecek logo. Secilmezse SAH logosu kullanilir.",
+                   font_size=sp(11), color=TEXT_MUTED, size_hint_y=None, halign="left", valign="top")
+        ls.bind(width=lambda i, w: setattr(i, "text_size", (w, None)))
+        ls.bind(texture_size=lambda i, ts: setattr(i, "height", ts[1] + dp(2)))
+        logo_card.add_widget(ls)
+
+        prev_box = Card(bg_color=(1, 1, 1, 1), radius=10, border_color=BORDER, size_hint_y=None,
+                        height=dp(84), padding=dp(10))
+        self._logo_img = Image(allow_stretch=True, keep_ratio=True, nocache=True)
+        prev_box.add_widget(self._logo_img)
+        logo_card.add_widget(prev_box)
+        self._logo_status = Label(text="", font_size=sp(11), color=TEXT_MUTED, size_hint_y=None,
+                                  height=dp(18), halign="left", valign="middle")
+        self._logo_status.bind(size=lambda i, v: setattr(i, "text_size", v))
+        logo_card.add_widget(self._logo_status)
+        btns = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        pick_btn = FlatButton(text="Logo Sec", bg_color=ACCENT, font_size=sp(13), bold=True)
+        pick_btn.bind(on_release=lambda b: self._pick_logo())
+        self._logo_reset_btn = FlatButton(text="Varsayilana Don", bg_color=CARD_LIGHT, font_size=sp(13), bold=True)
+        self._logo_reset_btn.bind(on_release=lambda b: self._reset_logo())
+        btns.add_widget(pick_btn)
+        btns.add_widget(self._logo_reset_btn)
+        logo_card.add_widget(btns)
+        col.add_widget(logo_card)
+        self._refresh_logo_preview()
+
+        # ---------------- UYGULAMA ----------------
+        section("UYGULAMA")
         about_card = Card(bg_color=CARD, radius=12, orientation="vertical", size_hint_y=None,
-                           height=dp(96), padding=[dp(16), dp(12), dp(16), dp(12)], spacing=dp(6))
+                          height=dp(104), padding=[dp(14), dp(10), dp(14), dp(10)], spacing=dp(4))
 
         def about_row(label_text, value_text):
-            row = BoxLayout(size_hint_y=None, height=dp(22))
-            l = Label(text=label_text, font_size=sp(12.5), color=TEXT_MUTED, halign="left")
+            row = BoxLayout(size_hint_y=None, height=dp(26))
+            l = Label(text=label_text, font_size=sp(12.5), color=TEXT_MUTED, halign="left", valign="middle")
             l.bind(size=lambda i, v: setattr(i, "text_size", v))
-            v = Label(text=value_text, font_size=sp(12.5), color=TEXT, halign="right", bold=True)
+            v = Label(text=value_text, font_size=sp(12.5), color=TEXT, halign="right", valign="middle", bold=True)
             v.bind(size=lambda i, v2: setattr(i, "text_size", v2))
             row.add_widget(l)
             row.add_widget(v)
             return row
 
-        about_card.add_widget(about_row("Surum", "v45"))
+        about_card.add_widget(about_row("Surum", self.APP_VERSION))
         about_card.add_widget(about_row("Gelistiren", "Kerem Akgun"))
         about_card.add_widget(about_row("Cihaz", "Konica Minolta T-10MA"))
-        outer.add_widget(about_card)
+        col.add_widget(about_card)
 
-        # --- Veri Yonetimi: tum olcum verisini disa/ice aktar ---
-        data_section_lbl = Label(text="VERI YONETIMI", font_size=sp(12), color=TEXT_MUTED, bold=True,
-                                  size_hint_y=None, height=dp(24), halign="left")
-        data_section_lbl.bind(size=lambda i, v: setattr(i, "text_size", v))
-        outer.add_widget(data_section_lbl)
-
-        data_info_lbl = Label(text="Tum olcum verisini (proje, izgara, FIFA bilgileri dahil) "
-                                    "yedekleyin veya daha once yedeklenmis bir dosyayi geri yukleyin.",
-                               font_size=sp(11.5), color=TEXT_MUTED, size_hint_y=None, height=dp(36),
-                               halign="left", valign="top")
-        data_info_lbl.bind(size=lambda i, v: setattr(i, "text_size", (v[0], None)))
-        outer.add_widget(data_info_lbl)
+        # ---------------- VERI YONETIMI ----------------
+        section("VERI YONETIMI")
+        info("Tum olcum verisini (proje, izgara, FIFA bilgileri dahil) yedekleyin veya daha once "
+             "yedeklenmis bir dosyayi geri yukleyin.")
 
         def get_report_screen():
             return App.get_running_app().root.sm.get_screen("report")
 
         data_btn_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
         export_data_btn = FlatButton(text="Verileri Disa Aktar", bg_color=CARD_LIGHT,
-                                      font_size=sp(12.5), bold=True)
+                                     font_size=sp(12.5), bold=True)
         export_data_btn.bind(on_release=lambda b: get_report_screen().export_data_json())
         import_data_btn = FlatButton(text="Verileri Ice Aktar", bg_color=CARD_LIGHT,
-                                      font_size=sp(12.5), bold=True)
+                                     font_size=sp(12.5), bold=True)
         import_data_btn.bind(on_release=lambda b: get_report_screen().import_data_json())
         data_btn_row.add_widget(export_data_btn)
         data_btn_row.add_widget(import_data_btn)
-        outer.add_widget(data_btn_row)
+        col.add_widget(data_btn_row)
 
-        # --- Tehlikeli Bolge: tum olcum ve rapor verisini sifirla ---
-        danger_section_lbl = Label(text="TEHLIKELI BOLGE", font_size=sp(12), color=DANGER,
-                                    bold=True, size_hint_y=None, height=dp(24), halign="left")
-        danger_section_lbl.bind(size=lambda i, v: setattr(i, "text_size", v))
-        outer.add_widget(danger_section_lbl)
-
-        danger_info_lbl = Label(text="Tum olcumleri, izgarayi ve proje/rapor bilgilerini "
-                                      "(saha adi, tarih vb.) siler. Kurulus ve cihaz "
-                                      "bilgileri (sabit) etkilenmez. Bu islem GERI ALINAMAZ.",
-                                 font_size=sp(11.5), color=TEXT_MUTED, size_hint_y=None,
-                                 height=dp(48), halign="left", valign="top")
-        danger_info_lbl.bind(width=lambda i, w: setattr(i, "text_size", (w, None)))
-        danger_info_lbl.bind(texture_size=lambda i, ts: setattr(i, "height", ts[1]))
-        outer.add_widget(danger_info_lbl)
-
-        reset_all_btn = FlatButton(text="Tum Olcum ve Rapor Verilerini Sifirla",
-                                    bg_color=DANGER, font_size=sp(12.5), bold=True,
-                                    size_hint_y=None, height=dp(46))
+        # ---------------- TEHLIKELI BOLGE ----------------
+        section("TEHLIKELI BOLGE", color=DANGER)
+        info("Tum olcumleri, izgarayi ve proje/rapor bilgilerini (saha adi, tarih vb.) siler. Kurulus ve "
+             "cihaz bilgileri (sabit) etkilenmez. Bu islem GERI ALINAMAZ.")
+        reset_all_btn = FlatButton(text="Tum Olcum ve Rapor Verilerini Sifirla", bg_color=DANGER,
+                                   font_size=sp(12.5), bold=True, size_hint_y=None, height=dp(46))
         reset_all_btn.bind(on_release=lambda b: self._confirm_reset_everything())
-        outer.add_widget(reset_all_btn)
+        col.add_widget(reset_all_btn)
 
-        # --- Bilgi notu (ileride baska ayarlar buraya eklenecek) ---
-        info_lbl = Label(text="Daha fazla ayar yakinda eklenecek.",
-                          font_size=sp(12), color=TEXT_MUTED,
-                          size_hint_y=None, height=dp(24), halign="left")
-        info_lbl.bind(size=lambda i, v: setattr(i, "text_size", v))
-        outer.add_widget(info_lbl)
+    # ---- tema / dil ----
+    def _set_theme(self, name):
+        if name == CURRENT_THEME:
+            return
+        self._on_toggle_theme()
 
-        outer.add_widget(Widget())  # kalan alani doldur
-        self.add_widget(outer)
+    def _set_lang(self, lang):
+        if lang == i18n.get_lang():
+            return
+        try:
+            self.measure_screen.save_session()
+        except Exception:
+            pass
+        i18n.set_lang(lang)
+        try:
+            self.measure_screen.save_session()
+        except Exception:
+            pass
+        App.get_running_app().rebuild_ui(tab="settings")
+
+    # ---- rapor logosu ----
+    def _default_logo_path(self):
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)), "report_logo.png")
+
+    def _refresh_logo_preview(self):
+        ms = self.measure_screen
+        custom = ms.report_logo if (ms.report_logo and os.path.exists(ms.report_logo)) else ""
+        try:
+            self._logo_img.source = custom or self._default_logo_path()
+            self._logo_img.reload()
+        except Exception:
+            pass
+        self._logo_status.text = "Ozel logo kullaniliyor." if custom else "Varsayilan logo kullaniliyor."
+        self._logo_reset_btn.disabled = not custom
+        self._logo_reset_btn.opacity = 1 if custom else 0.45
+
+    def _pick_logo(self):
+        ms = self.measure_screen
+
+        def got(paths):
+            if not paths:
+                return
+            old = ms.report_logo
+            ms.report_logo = paths[0]
+            if old and old != paths[0] and os.path.exists(old):
+                try:
+                    os.remove(old)
+                except Exception:
+                    pass
+            ms.save_session()
+            self._refresh_logo_preview()
+            rs._show_message_popup("Rapor Logosu", "Logo kaydedildi.")
+        rs = App.get_running_app().root.sm.get_screen("report")
+        rs._pick_images(False, got, logo=True)
+
+    def _reset_logo(self):
+        ms = self.measure_screen
+        old = ms.report_logo
+        ms.report_logo = ""
+        if old and os.path.exists(old):
+            try:
+                os.remove(old)
+            except Exception:
+                pass
+        ms.save_session()
+        self._refresh_logo_preview()
 
     def _update_bg(self, *a):
         self.bg_rect.pos = self.pos
@@ -6195,7 +6519,7 @@ class SettingsScreen(Screen):
             self.measure_screen.save_session()  # yeni tema tercihini de kaydet
         except Exception:
             pass
-        App.get_running_app().rebuild_ui()
+        App.get_running_app().rebuild_ui(tab="settings")
 
 
 class RootLayout(BoxLayout):
@@ -6256,9 +6580,10 @@ class AydinlatmaApp(App):
         from kivy.core.window import Window as _Win
         _Win.softinput_mode = "below_target"
         apply_palette(load_saved_theme())
+        i18n.set_lang(load_saved_lang())
         return RootLayout()
 
-    def rebuild_ui(self):
+    def rebuild_ui(self, tab=None):
         """Tema degistiginde TUM arayuzu (verileri kaybetmeden - oturum
         dosyasindan geri yukleyerek) yeniden insa eder."""
         from kivy.core.window import Window
@@ -6267,6 +6592,8 @@ class AydinlatmaApp(App):
         self.root = new_root
         Window.remove_widget(old_root)
         Window.add_widget(new_root)
+        if tab:
+            new_root.switch_tab(tab)
 
 
 if __name__ == "__main__":

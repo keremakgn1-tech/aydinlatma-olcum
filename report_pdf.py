@@ -313,8 +313,27 @@ class Rep(FPDF):
     def pill(self, x, y, w, h, s, ok=True, size=5.5):
         self.rr(x, y, w, h, h / 2, OK_BG if ok else BAD_BG); self.txt(x, y, w, h, s, "B", size, OK_TX if ok else BAD_TX, "C")
 
-    def logo_img(self, x, y, w, head=False):
-        """Vektor (SVG) logo: telefonda Pillow olmadigi icin PNG basilamiyordu."""
+    def _custom_logo_ok(self):
+        cl = getattr(self, "custom_logo", None)
+        return bool(cl) and os.path.exists(cl) and _pil() is not None
+
+    def logo_img(self, x, y, w, head=False, right=False):
+        """Logo: kullanici ozel logo sectiyse (Pillow varsa) onu, aksi halde SAH vektor (SVG)
+        logosunu basar. Ozel logo oran korunarak (w x h) kutusuna sigdirilir."""
+        if self._custom_logo_ok():
+            try:
+                from PIL import Image as _I
+                with _I.open(self.custom_logo) as im:
+                    iw, ih = im.size
+                bw, bh = (w * 1.55, 14.0) if head else (w, 30.0)
+                k = min(bw / iw, bh / ih)
+                lw, lh = iw * k, ih * k
+                lx = (x + bw - lw) if right else x
+                ly = y + (bh - lh) / 2 if not head else y + (bh - lh) / 2
+                self.image(self.custom_logo, lx, ly, lw, lh)
+                return
+            except Exception:
+                pass
         try:
             path = self.logo_head if head else self.logo
             if os.path.exists(path): self.image(path, x, y, w)
@@ -679,7 +698,7 @@ def _num(s):
 
 def cover_page(p, t, name, kind_title, chip, date, loc, by, cover_photo=None):
     p.newpage("", cover=True)
-    p.logo_img(RX - 52, 14, 52)
+    p.logo_img(RX - 52, 14, 52, right=True)
     p.txt(LX, 92, 170, 5, kind_title, "M", 8.5, GRAY)
     p.set_xy(LX, 99); p.f("B", 26); p.multi_cell(170, 11, name or "-")
     ytag = max(p.get_y() + 3, 124)
@@ -789,7 +808,7 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
     t, num, val = make_translator(lang); ph = clean_photos(data)
     proj, fi = data["project_info"], data["fifa_info"]; org, level = data["org"], data["level"]
     R, C = data["rows_count"], data["cols_count"]; seq = data["raw_sequence"]; meas = data["raw_measurements"]
-    th = standards[org][level]; name = proj.get("name") or "-"; p = Rep(name, assets_dir, t)
+    th = standards[org][level]; name = proj.get("name") or "-"; p = Rep(name, assets_dir, t); p.custom_logo = data.get("logo")
     gn = {rc: i + 1 for i, rc in enumerate(seq)}; fm = data["fifa_metrics"]
     L = _num(fi.get("pitch_length")) or 105.0; W = _num(fi.get("pitch_width")) or 68.0
     std_name = f"{org} {level}"; incomplete = data["measured_count"] < data["total_points"]
@@ -922,7 +941,7 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
 def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
     t, num, val = make_translator(lang); ph = clean_photos(data)
     proj, fi = data["project_info"], data["fifa_info"]; R, C = data["rows_count"], data["cols_count"]; seq = data["raw_sequence"]; meas = data["raw_measurements"]
-    name = proj.get("name") or "-"; p = Rep(name, assets_dir, t); gn = {rc: i + 1 for i, rc in enumerate(seq)}
+    name = proj.get("name") or "-"; p = Rep(name, assets_dir, t); p.custom_logo = data.get("logo"); gn = {rc: i + 1 for i, rc in enumerate(seq)}
     P, T = fiba_standards["PPA"], fiba_standards["TPA"]; margin = data["ppa_margin"]; ok_all = data["all_pass"]
     cover_page(p, t, name, t("rep_title_bb"), "" if v2 else "FIBA  ·  PPA / TPA", proj.get("date"), proj.get("location"), proj.get("prepared_by") or fi.get("inspector_name"), ph["cover"])
     cover_sheet(p, t, proj, fi, t("fiba_std"), f"{R} x {C}  ·  {data['total_points']} {t('points')}" + ("" if v2 else f"  ·  {t('round1')}  ·  {t('round2')}"), fiba=True, areas_txt="TPA 22 x 35 m  /  PPA 19 x 32 m", v2=v2, photos=ph)
@@ -1028,7 +1047,7 @@ def build_free_pdf(data, lang, assets_dir, out_path):
     proj, fi = data["project_info"], data["fifa_info"]; R, C = data["rows_count"], data["cols_count"]
     seq = data["raw_sequence"]; meas = data["raw_measurements"]; probes = data["probes"]; metrics = data["metrics"]
     checks = data["checks"]; has_t = data["has_targets"]
-    name = proj.get("name") or "-"; p = Rep(name, assets_dir, t); gn = {rc: i + 1 for i, rc in enumerate(seq)}
+    name = proj.get("name") or "-"; p = Rep(name, assets_dir, t); p.custom_logo = data.get("logo"); gn = {rc: i + 1 for i, rc in enumerate(seq)}
     Ld, Wd = _num(fi.get("pitch_length")), _num(fi.get("pitch_width")); L = Ld or float(R); W = Wd or float(C)
     plane_name = {k: t("p_" + k) for k in PLANE_KEYS}; incomplete = data["measured_count"] < data["total_points"]
     cover_page(p, t, name, t("rep_title"), t("chip_free"), proj.get("date"), proj.get("location"), proj.get("prepared_by") or fi.get("inspector_name"), ph["cover"])
