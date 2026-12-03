@@ -33,6 +33,17 @@ I = {
     "city": ("Şehir / konum", "City / location"), "insp_date": ("Denetim tarihi", "Date of inspection"),
     "insp_time": ("Denetim saati", "Time of inspection"), "pitch": ("Saha (uzunluk x genişlik)", "Pitch (length x width)"),
     "areas": ("Oyun alanları", "Playing areas"),
+    "court": ("Saha ölçüsü", "Court size"),
+    "cam_pos": ("Ana kamera", "Main camera"),
+    "ls_title": ("Işık kaynağı (FIBA Tablo 6)", "Light source (FIBA Table 6)"),
+    "ls_sub": ("TPA'nın her noktası bu değerleri sağlamalıdır", "Every point of the TPA shall meet these values"),
+    "ls_flicker": ("Titreşim (flicker faktörü)", "Flicker factor"),
+    "ls_cri": ("Renk geriverimi (CRI)", "Colour rendering (CRI)"),
+    "ls_cct": ("Renk sıcaklığı", "Colour temperature"),
+    "ls_cct_req": ("4000 - 6000 K  (ort.dan ± 500 K)", "4000 - 6000 K  (± 500 K from avg)"),
+    "ls_none": ("Girilmedi", "Not entered"),
+    "ls_note": ("Bu değerler T-10A/T-10MA ile ölçülemez; renk ölçer / flicker ölçer ile ayrıca ölçülüp uygulamaya girilmelidir.",
+                "These values cannot be measured with the T-10A/T-10MA; measure them with a colour meter / flicker meter and enter them in the app."),
     "weather": ("Hava durumu", "Weather conditions"), "std": ("Uygulanan standart", "Applied standard"),
     "method": ("Ölçüm yöntemi", "Measurement method"), "method_v": ("Manuel, referans ızgarası", "Manual, reference grid"),
     "grid": ("Izgara", "Grid"), "points": ("nokta", "points"),
@@ -310,8 +321,15 @@ class Rep(FPDF):
     def hline(self, y, x1=LX, x2=RX, col=LINE, lw=.2):
         self.set_draw_color(*col); self.set_line_width(lw); self.line(x1, y, x2, y)
 
+    def multi_cell(self, w, h=None, text="", *args, **kw):
+        # fpdf2 varsayilani iki yana yaslamadir ("J") -> kelime araliklari acilir; sola yasla
+        if "align" not in kw and len(args) < 2: kw["align"] = "L"
+        return super().multi_cell(w, h, text, *args, **kw)
+
     def pill(self, x, y, w, h, s, ok=True, size=5.5):
-        self.rr(x, y, w, h, h / 2, OK_BG if ok else BAD_BG); self.txt(x, y, w, h, s, "B", size, OK_TX if ok else BAD_TX, "C")
+        if ok is None: bg, tx = (238, 238, 236), GRAY      # notr: deger girilmedi
+        else: bg, tx = (OK_BG, OK_TX) if ok else (BAD_BG, BAD_TX)
+        self.rr(x, y, w, h, h / 2, bg); self.txt(x, y, w, h, s, "B", size, tx, "C")
 
     def _custom_logo_ok(self):
         cl = getattr(self, "custom_logo", None)
@@ -399,7 +417,26 @@ def table(p, x, y, widths, head, rows, rh=6.2, aligns=None, hs=7):
     p.hline(y, x, x + sum(widths)); return y
 
 
-def dir_labels(p, x0, y0, W, H, pad=0):
+def camera_icon(p, cx, cy, s=1.0):
+    """Kucuk kamera cizimi (lens asagi - sahaya dogru). (cx, cy) = govde merkezi."""
+    p.set_fill_color(55, 58, 64); p.set_draw_color(55, 58, 64)
+    p.rr(cx - 5 * s, cy - 3 * s, 10 * s, 6 * s, 1.3 * s, (55, 58, 64))
+    p.rr(cx - 2.8 * s, cy - 4.3 * s, 4.6 * s, 1.6 * s, .6 * s, (55, 58, 64))            # vizor
+    p.set_fill_color(80, 84, 92); p.rect(cx - 2.2 * s, cy + 3 * s, 4.4 * s, 2.2 * s, "F")     # lens govdesi
+    p.set_fill_color(150, 205, 235); p.ellipse(cx - 1.5 * s, cy + 4.6 * s, 3 * s, 1.4 * s, "F")  # cam
+    p.set_fill_color(214, 60, 55); p.ellipse(cx + 2.6 * s, cy - 2.2 * s, 1.4 * s, 1.4 * s, "F")  # kayit isigi
+
+
+def dir_labels(p, x0, y0, W, H, pad=0, cam_label=None, cam_above=False):
+    if cam_label:   # ana kamera 270 tarafinda (ust kenar): sari serit + kamera simgesi + yazi
+        p.rr(x0, y0 - 2.4 - (pad / 2 if cam_above else 0), W, 1.1, .5, YEL)
+        if cam_above:
+            cx = x0 + W / 2; cy = y0 - 18; camera_icon(p, cx, cy, .85)
+            p.txt(cx + 8, cy - 2, 40, 4.4, cam_label, "M", 7, GRAY)
+        else:
+            cx = x0 + W / 2 + 22; cy = y0 - 4.6 - pad
+            camera_icon(p, cx, cy, .66)
+            p.txt(cx + 5.5, cy - 2.2, 36, 4.4, cam_label, "M", 6.3, GRAY)
     for s, x, y in (("270°", x0 + W / 2 - 8, y0 - 7 - pad), ("90°", x0 + W / 2 - 8, y0 + H + 1.5 + pad)):
         p.rr(x, y, 16, 5.5, 2.7, YEL); p.txt(x, y, 16, 5.5, s, "B", 7, INK, "C")
     for s, x in (("180°", x0 - 13.5 - pad), ("0°", x0 + W + 1.5 + pad)):
@@ -426,7 +463,7 @@ def heatmap(p, g, R, C, x0, y0, cw, ch, gridno, ppa=None, fs=7.5, marks=None):
                 p.txt(x + .9, y + .6, cw, 2.6, str(gridno.get((r, c), "")), "", 4.6, (150, 150, 150)); continue
             t = (v - lo) / (hi - lo) if hi > lo else .5; col = heat_col(t); dark = t > .55
             p.rr(x + .3, y + .3, cw - .6, ch - .6, 1.2, col)
-            p.txt(x, y + ch / 2 - 2.2, cw, 4.4, str(v), "B", fs, (255, 255, 255) if dark else INK, "C")
+            p.txt(x, y + (ch - 4.9 if ch >= 6.5 else ch / 2 - 2.2), cw, 4.4, str(v), "B", fs, (255, 255, 255) if dark else INK, "C")
             p.txt(x + .9, y + .6, cw, 2.6, str(gridno.get((r, c), "")), "", 4.6, (255, 255, 255) if dark else (110, 110, 110))
             if (r, c) in low or (r, c) in high:
                 p.set_fill_color(*((59, 130, 220) if (r, c) in low else (214, 60, 55))); p.rect(x + cw - 3.2, y + .6, 2.4, 2.4, "F")
@@ -731,7 +768,7 @@ def cover_sheet(p, t, proj, fi, std_name, grid_txt, fiba=False, areas_txt="", cl
     g = [(t("site") if free else (t("venue") if fiba else t("stadium")), proj.get("name"))]
     if club: g.append((t("club"), fi.get("club_name")))
     g += [(t("city"), proj.get("location")), (t("insp_date"), proj.get("date")), (t("insp_time"), fi.get("inspection_time"))]
-    if fiba: g.append((t("areas"), areas_txt))
+    if fiba: g += [(t("areas"), areas_txt), (t("court"), "28 x 15 m")]
     else:
         wv, lv = fi.get("pitch_width"), fi.get("pitch_length")
         g.append((t("area") if free else t("pitch"), f"{lv} x {wv} m" if (wv and lv) else ""))
@@ -770,6 +807,60 @@ def cover_sheet(p, t, proj, fi, std_name, grid_txt, fiba=False, areas_txt="", cl
         p.f("", 6.5, GRAY); p.set_xy(LX, y + 5); p.multi_cell(CW, 3.4, t("scope_note"))
 
 
+def _arc_pts(cx, cy, rad, a0, a1, n=28):
+    import math
+    return [(cx + rad * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + rad * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+
+def fiba_court(p, x0, y0, px, py):
+    """FIBA basketbol sahasi (28 x 15 m) cizgileri. Koordinat: TPA (35 x 22 m) icinde, saha (3.5, 3.5)'ten baslar.
+    px, py = bir metrenin mm karsiligi (yatay / dikey)."""
+    X = lambda m: x0 + m * px; Y = lambda m: y0 + m * py
+    cx0, cy0, L, W = 3.5, 3.5, 28.0, 15.0; midy = cy0 + W / 2
+    p.set_fill_color(238, 214, 172); p.rect(X(cx0), Y(cy0), L * px, W * py, "F")                # parke
+    paint = (229, 193, 147)
+    for left in (True, False):                                                                    # boyali alan (5.8 x 4.9 m)
+        xa = cx0 if left else cx0 + L - 5.8
+        p.set_fill_color(*paint); p.rect(X(xa), Y(midy - 2.45), 5.8 * px, 4.9 * py, "F")
+    p.set_draw_color(255, 255, 255); p.set_line_width(.38)
+    p.rect(X(cx0), Y(cy0), L * px, W * py)                                                         # sinir cizgileri
+    p.line(X(cx0 + L / 2), Y(cy0), X(cx0 + L / 2), Y(cy0 + W))                                     # orta cizgi
+    p.polyline([(X(a), Y(b)) for a, b in _arc_pts(cx0 + L / 2, midy, 1.8, 0, 360)])                # orta daire
+    for left in (True, False):
+        s = 1 if left else -1; base = cx0 if left else cx0 + L; bx = base + s * 1.575              # pota merkezi
+        ft = base + s * 5.8                                                                         # serbest atis cizgisi
+        p.rect(X(min(base, ft)), Y(midy - 2.45), 5.8 * px, 4.9 * py)                                # boyali alan
+        arc = _arc_pts(ft, midy, 1.8, -90, 90) if left else _arc_pts(ft, midy, 1.8, 90, 270)       # serbest atis dairesi (saha tarafi)
+        p.polyline([(X(a), Y(b)) for a, b in arc])
+        p.set_dash_pattern(.6, .6)
+        arc = _arc_pts(ft, midy, 1.8, 90, 270) if left else _arc_pts(ft, midy, 1.8, -90, 90)       # ic yari (kesikli)
+        p.polyline([(X(a), Y(b)) for a, b in arc]); p.set_dash_pattern()
+        import math
+        a0 = math.degrees(math.asin((midy - (cy0 + .9)) / 6.75))                                    # 3 sayi cizgisi (R 6.75 m, kenardan 0.90 m)
+        arc = _arc_pts(bx, midy, 6.75, -a0, a0) if left else _arc_pts(bx, midy, 6.75, 180 - a0, 180 + a0)
+        p.polyline([(X(a), Y(b)) for a, b in arc])
+        xe = arc[0][0]; xe2 = arc[-1][0]
+        for yy in (cy0 + .9, cy0 + W - .9): p.line(X(base), Y(yy), X(xe), Y(yy))
+        arc2 = _arc_pts(bx, midy, 1.25, -90, 90) if left else _arc_pts(bx, midy, 1.25, 90, 270)    # carpma yapilmayan yari daire
+        p.polyline([(X(a), Y(b)) for a, b in arc2])
+        p.line(X(base), Y(midy - 1.25), X(bx), Y(midy - 1.25)); p.line(X(base), Y(midy + 1.25), X(bx), Y(midy + 1.25))
+        p.set_line_width(.7); p.line(X(base + s * 1.2), Y(midy - .9), X(base + s * 1.2), Y(midy + .9)); p.set_line_width(.38)   # tabela
+        p.line(X(base + s * 1.2), Y(midy), X(bx - s * .225), Y(midy))
+        p.set_draw_color(232, 110, 40); p.set_line_width(.5)
+        p.polyline([(X(a), Y(b)) for a, b in _arc_pts(bx, midy, .225, 0, 360, 16)]); p.set_draw_color(255, 255, 255)   # cember
+    p.set_line_width(.2)
+
+
+def camera_cone(p, x0, y0, PW, PH):
+    """Ana kamera (270 deg = ust kenar) -> sahaya bakis konisi, hafif seffaf."""
+    cx = x0 + PW / 2; ly = y0 - 13.2     # lens ucu (kamera simgesinin hemen altinda)
+    with p.local_context(fill_opacity=.16):
+        p.set_fill_color(248, 200, 0)
+        p.polygon([(cx, ly), (x0 + PW * .06, y0 + PH), (x0 + PW * .94, y0 + PH)], style="F")
+    p.set_draw_color(222, 196, 60); p.set_line_width(.16); p.set_dash_pattern(1, 1)
+    p.line(cx, ly, x0 + PW * .06, y0 + PH); p.line(cx, ly, x0 + PW * .94, y0 + PH); p.set_dash_pattern()
+
+
 def grid_diagram(p, t, R, C, seq, L, W, fiba=False, ppa=None, plain=False, v2=False):
     PW = 144; PH = PW * (W / L) if L else 93; PH = min(PH, 100); x0, y0 = 34, 62; dx, dy = PW / max(R - 1, 1), PH / max(C - 1, 1)
     p.rr(x0 - 4, y0 - 4, PW + 8, PH + 8, 3, (255, 255, 255), LINE)
@@ -785,10 +876,7 @@ def grid_diagram(p, t, R, C, seq, L, W, fiba=False, ppa=None, plain=False, v2=Fa
     else:
         p.set_fill_color(235, 235, 232); p.rect(x0, y0, PW, PH, "F"); px, py = PW / 35, PH / 22
         p.set_fill_color(247, 232, 205); p.rect(x0 + 1.5 * px, y0 + 1.5 * py, 32 * px, 19 * py, "F")
-        if not v2:
-            p.set_fill_color(236, 205, 165); p.rect(x0 + 3.5 * px, y0 + 3.5 * py, 28 * px, 15 * py, "F")
-            p.set_draw_color(255, 255, 255); p.set_line_width(.5); p.rect(x0 + 3.5 * px, y0 + 3.5 * py, 28 * px, 15 * py)
-            p.line(x0 + 17.5 * px, y0 + 3.5 * py, x0 + 17.5 * px, y0 + 18.5 * py); p.ellipse(x0 + 17.5 * px - 1.8 * px, y0 + 11 * py - 1.8 * px, 3.6 * px, 3.6 * px)
+        fiba_court(p, x0, y0, px, py); camera_cone(p, x0, y0, PW, PH)
         p.set_draw_color(*BRAND); p.set_line_width(.4); p.set_dash_pattern(1.2, .8); p.rect(x0 + 1.5 * px, y0 + 1.5 * py, 32 * px, 19 * py); p.set_dash_pattern()
     pts = [(x0 + r * dx, y0 + c * dy) for (r, c) in seq]
     p.set_draw_color(130, 130, 130); p.set_line_width(.33)
@@ -798,7 +886,7 @@ def grid_diagram(p, t, R, C, seq, L, W, fiba=False, ppa=None, plain=False, v2=Fa
         p.set_draw_color(*BRAND); p.set_line_width(.28)
         p.set_fill_color(*(YEL if i == 0 else (BRAND if i == len(pts) - 1 else (255, 255, 255)))); p.ellipse(x - rad, y - rad, 2 * rad, 2 * rad, "DF")
         p.txt(x - rad, y - fs * .17, 2 * rad, fs * .35, str(i + 1), "B", fs, (255, 255, 255) if i == len(pts) - 1 else INK, "C")
-    dir_labels(p, x0, y0, PW, PH, 4)
+    dir_labels(p, x0, y0, PW, PH, 4, cam_label=(t("cam_pos") if fiba else None), cam_above=True)
     return x0, y0, PW, PH
 
 
@@ -960,8 +1048,8 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
     cover_sheet(p, t, proj, fi, t("fiba_std"), f"{R} x {C}  ·  {data['total_points']} {t('points')}" + ("" if v2 else f"  ·  {t('round1')}  ·  {t('round2')}"), fiba=True, areas_txt="TPA 22 x 35 m  /  PPA 19 x 32 m", v2=v2, photos=ph)
 
     if not v2: p.newpage(t("std_title"), t("fiba_std") + "  ·  " + t("fiba_std_sub"))
-    rows = [(t("ec_avg"), f"> {P['ec_avg']}", f"> {T['ec_avg']}"), (t("ec_u"), f"{num(P['ec_u1'], 1)} / {num(P['ec_u2'], 1)}", f"{num(T['ec_u1'], 1)} / {num(T['ec_u2'], 1)}"),
-            (t("ev_avg"), f"> {P['ev_avg']}", f"> {T['ev_avg']}"), (t("ev_u"), f"{num(P['ev_u1'], 1)} / {num(P['ev_u2'], 1)}", f"{num(T['ev_u1'], 1)} / {num(T['ev_u2'], 1)}"),
+    rows = [(t("ec_avg"), f">= {P['ec_avg']}", f">= {T['ec_avg']}"), (t("ec_u"), f"{num(P['ec_u1'], 1)} / {num(P['ec_u2'], 1)}", f"{num(T['ec_u1'], 1)} / {num(T['ec_u2'], 1)}"),
+            (t("ev_avg"), f">= {P['ev_avg']}", f">= {T['ev_avg']}"), (t("ev_u"), f"{num(P['ev_u1'], 1)} / {num(P['ev_u2'], 1)}", f"{num(T['ev_u1'], 1)} / {num(T['ev_u2'], 1)}"),
             (t("ev_ratio"), f">= {num(P['ev_dir_ratio'], 1)}", f">= {num(T['ev_dir_ratio'], 1)}"), (t("eh_avg"), f">= {P['eh_avg_min']}", f">= {T['eh_avg_min']}"),
             (t("eh_u"), f"{num(P['eh_u1'], 1)} / {num(P['eh_u2'], 1)}", f"{num(T['eh_u1'], 1)} / {num(T['eh_u2'], 1)}")]
     if not v2:
@@ -970,7 +1058,7 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
 
     def pill_row(y, label, req, meas_s, ok):
         p.txt(LX + 4, y, 74, 4.6, label, "", 6.8); p.txt(LX + 78, y, 34, 4.6, req, "", 6.8, GRAY, "C")
-        p.txt(LX + 112, y, 34, 4.6, meas_s, "M", 6.8, INK if ok else BAD_TX, "C"); p.pill(LX + 152, y + .4, 20, 3.8, t("pass") if ok else t("fail"), ok, 5.3)
+        p.txt(LX + 112, y, 34, 4.6, meas_s, "M", 6.8, (GRAY if ok is None else (INK if ok else BAD_TX)), "C"); p.pill(LX + 152, y + .4, 20, 3.8, (t("ls_none") if ok is None else (t("pass") if ok else t("fail"))), ok, 5.3)
 
     for zone_name, th, ztitle in (("PPA", P, t("ppa_t")), ("TPA", T, t("tpa_t"))):
         zone = data["zones"].get(zone_name)
@@ -988,15 +1076,15 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
             p.rr(LX, y, CW, 5.4, 1.2, (240, 240, 236)); p.rr(LX, y, 1.4, 5.4, .6, YEL); p.txt(LX + 4, y + .2, 120, 5, title_s, "B", 7); y += 5.9
         ec = zone["EC"]; block("EC - " + t("p_EC"))
         if ec["avg"] is None:
-            pill_row(y, t("ec_row"), f"> {th['ec_avg']}", t("not_meas", m=ec["measured_count"], t=ec["total_count"]), False); y += 5.0
+            pill_row(y, t("ec_row"), f">= {th['ec_avg']}", t("not_meas", m=ec["measured_count"], t=ec["total_count"]), False); y += 5.0
         else:
-            pill_row(y, t("ec_row"), f"> {th['ec_avg']}", f"{ec['avg']:.0f}", ec["avg"] >= th["ec_avg"]); y += 5.0
+            pill_row(y, t("ec_row"), f">= {th['ec_avg']}", f"{ec['avg']:.0f}", ec["avg"] >= th["ec_avg"]); y += 5.0
             pill_row(y, t("ecu1"), f">= {num(th['ec_u1'])}", num(ec["u1"]), ec["u1"] >= th["ec_u1"]); y += 5.0
             pill_row(y, t("ecu2"), f">= {num(th['ec_u2'])}", num(ec["u2"]), ec["u2"] >= th["ec_u2"]); y += 5.0
         y += 1.4; block("EV - " + ("Dikey" if lang == "tr" else "Vertical"))
         for dname, dd in zone["EV"]["per_direction"].items():
             deg = dname[2:]
-            pill_row(y, t("evd_avg", d=deg), f"> {th['ev_avg']}", f"{dd['avg']:.0f}", dd["avg"] >= th["ev_avg"]); y += 5.0
+            pill_row(y, t("evd_avg", d=deg), f">= {th['ev_avg']}", f"{dd['avg']:.0f}", dd["avg"] >= th["ev_avg"]); y += 5.0
             pill_row(y, t("evd_u1", d=deg), f">= {num(th['ev_u1'])}", num(dd["u1"]), dd["u1"] >= th["ev_u1"]); y += 5.0
             pill_row(y, t("evd_u2", d=deg), f">= {num(th['ev_u2'])}", num(dd["u2"]), dd["u2"] >= th["ev_u2"]); y += 5.0
         pill_row(y, t("evr"), f">= {num(th['ev_dir_ratio'])}", num(zone["EV"]["dir_ratio"]), zone["EV"]["dir_ratio_ok"]); y += 6.4
@@ -1007,6 +1095,19 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
             pill_row(y, t("ehr"), f">= {th['eh_avg_min']}", f"{eh['avg']:.0f}", eh["avg_ok"]); y += 5.0
             pill_row(y, t("ehu1"), f">= {num(th['eh_u1'])}", num(eh["u1"]), eh["u1"] >= th["eh_u1"]); y += 5.0
             pill_row(y, t("ehu2"), f">= {num(th['eh_u2'])}", num(eh["u2"]), eh["u2"] >= th["eh_u2"])
+        if zone_name == "TPA":   # FIBA Tablo 6: isik kaynagi (TPA'nin her noktasi)
+            def _pn(x):
+                try: return float(str(x).replace("%", "").replace("K", "").replace("k", "").replace(",", ".").strip())
+                except Exception: return None
+            y += 9; block(t("ls_title"))
+            fl = fi.get("flicker_max") or fi.get("flicker_avg"); cr = fi.get("colour_rendering_ra"); ct = fi.get("colour_temp_tc")
+            for lab, req, raw, fn in ((t("ls_flicker"), "<= 1 %", fl, lambda v: v <= 1.0), (t("ls_cri"), ">= Ra 80", cr, lambda v: v >= 80),
+                                      (t("ls_cct"), "4000 - 6000 K", ct, lambda v: 4000 <= v <= 6000)):
+                v = _pn(raw)
+                if v is None: pill_row(y, lab, req, str(raw) if raw else "-", None)
+                else: pill_row(y, lab, req, str(raw), fn(v))
+                y += 5.0
+            p.f("", 6.3, GRAY); p.set_xy(LX + 2, y + 1.5); p.multi_cell(CW - 4, 3.3, t("ls_sub") + "  ·  " + t("ls_note"))
 
     p.newpage(t("grid_title"), t("fiba_grid_sub_v2") if v2 else t("fiba_grid_sub"))
     x0, y0, PW, PH = grid_diagram(p, t, R, C, seq, 35, 22, fiba=True, v2=v2)
@@ -1015,10 +1116,10 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
     # --- ham veri (EC ve Eh dahil)
     rows_all = [(i + 1, meas[i]["values"]) for i in range(len(seq)) if i in meas]
     WD = [20, 26, 26, 26, 26, 26, 28]; heads = ["Grid", "Ev 0°", "Ev 90°", "Ev 180°", "Ev 270°", "EC", "Eh"]
-    for pg in range(0, max(len(rows_all), 1), 50):
+    for pg in range(0, max(len(rows_all), 1), 46):
         p.newpage(t("raw_title"), t("raw_sub")); y = 44; p.rr(LX, y, sum(WD), 6.2, 1.4, BRAND); xx = LX
         for s, w in zip(heads, WD): p.txt(xx, y + .4, w, 5.4, s, "B", 6.5, (255, 255, 255), "C"); xx += w
-        for j, (gno, vals) in enumerate(rows_all[pg:pg + 50]):
+        for j, (gno, vals) in enumerate(rows_all[pg:pg + 46]):
             yy = 51 + j * 4.8
             if j % 2: p.set_fill_color(*CARD); p.rect(LX, yy, sum(WD), 4.8, "F")
             xx = LX
@@ -1038,7 +1139,7 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
             cw = min(168 / R, 14); chh = min((60 if dual else 92) / C, cw * .66); x0 = (210 - R * cw) / 2; y0 = by + 12
         else:
             cw = min(168 / R, 118 / C); x0 = (210 - R * cw) / 2; y0 = 56; chh = cw
-        heatmap(p, g, R, C, x0, y0, cw, chh, gn, (margin, R - margin - 1, margin, C - margin - 1), 6.4); dir_labels(p, x0, y0, R * cw, C * chh)
+        heatmap(p, g, R, C, x0, y0, cw, chh, gn, (margin, R - margin - 1, margin, C - margin - 1), 6.4); dir_labels(p, x0, y0, R * cw, C * chh, 0, cam_label=t("cam_pos"))
         yk = y0 + C * chh + (9 if v2 else 12); kh = 15 if v2 else 18; kstep = 17 if v2 else 22
         for zi, (zone, sel) in enumerate((("PPA", lambda r, c: in_ppa(r, c)), ("TPA", lambda r, c: True))):
             vals = [v for (r, c), v in g.items() if v is not None and sel(r, c)]; yy = yk + zi * kstep; p.txt(LX, yy + (5 if v2 else 6), 14, 5, zone, "B", 8, BRAND)

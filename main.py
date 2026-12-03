@@ -239,6 +239,12 @@ DANGER_TINT = DARK_PALETTE["DANGER_TINT"]
 # --- FIBA (basketbol) aydinlatma standardi - FIFA/UEFA'dan YAPISAL olarak farkli:
 # iki ic ice bolge (PPA/TPA), MAUR yok, EH bir ARALIK, EV icin 4-yon dengesi var.
 # Kaynak: FIBA Official Basketball Rules 2024, Bolum 12, Tablo 5-6.
+# Futbol sahasi varsayilan olculeri (FIFA/UEFA icin standart saha: 105 x 68 m).
+# Basketbol icin saha olcusu FIBA standardindan gelir (28 x 15 m) ve elle girilmez.
+DEFAULT_PITCH_L = "105"
+DEFAULT_PITCH_W = "68"
+FIBA_COURT_L, FIBA_COURT_W = 28, 15
+
 FIBA_STANDARDS = {
     "PPA": {  # Ana Oyun Alani - 19m x 32m (sahanin kendisi)
         "ec_avg": 2000, "ec_u1": 0.7, "ec_u2": 0.8,
@@ -1046,7 +1052,7 @@ class MeasureScreen(Screen):
             "modelled_Eh": "", "modelled_Ev0": "", "modelled_Ev90": "", "modelled_Ev180": "", "modelled_Ev270": "",
             "cal_date": "",
             "colour_meter": "", "colour_meter_serial": "", "colour_meter_cal_date": "",
-            "pitch_width": "", "pitch_length": "",
+            "pitch_width": DEFAULT_PITCH_W, "pitch_length": DEFAULT_PITCH_L,
             "inspection_time": "", "weather": "", "club_name": "",
             "flicker_avg": "", "flicker_max": "",
             "colour_temp_tc": "", "colour_rendering_ra": "", "glare_rating_rg": "",
@@ -1154,6 +1160,11 @@ class MeasureScreen(Screen):
         self.cols_count_val = data.get("cols", self.cols_count_val)
         self.project_info.update(data.get("project_info", {}))
         self.fifa_info.update(data.get("fifa_info", {}))
+        # eski oturumlarda bos kalmis saha olculerini standart varsayilanla doldur
+        if not str(self.fifa_info.get("pitch_width") or "").strip():
+            self.fifa_info["pitch_width"] = DEFAULT_PITCH_W
+        if not str(self.fifa_info.get("pitch_length") or "").strip():
+            self.fifa_info["pitch_length"] = DEFAULT_PITCH_L
         self.report_language = data.get("report_language", self.report_language)
         _lg = data.get("report_logo", self.report_logo)
         self.report_logo = _lg if (_lg and os.path.exists(_lg)) else ""
@@ -1593,14 +1604,22 @@ class MeasureScreen(Screen):
         self.fiba_step = 1
         self.fiba_r2_current_index = 0
         self.fiba_r2_frontier_index = 0
+        prev_prepared_by = (self.project_info.get("prepared_by") or "").strip()
         self.project_info = {"name": "", "location": "",
                               "date": datetime.now().strftime("%d.%m.%Y"), "prepared_by": ""}
+        # Ekipman / kurulus / denetleyen bilgileri her seferinde yeniden yazilmasin diye KORUNUR
+        # (renk olcer ve kalibrasyon tarihi dahil). Saha olculeri standart varsayilana doner.
         keep_keys = {"meter_model", "meter_serial", "probe_serial_eh", "probe_serial_ev0",
                      "probe_serial_ev90", "probe_serial_ev180", "probe_serial_ev270",
-                     "org_name", "org_address", "org_phone_email", "inspector_name"}
+                     "org_name", "org_address", "org_phone_email", "inspector_name",
+                     "cal_date", "colour_meter", "colour_meter_serial", "colour_meter_cal_date"}
         for key in list(self.fifa_info.keys()):
             if key not in keep_keys:
                 self.fifa_info[key] = ""
+        self.fifa_info["pitch_width"] = DEFAULT_PITCH_W
+        self.fifa_info["pitch_length"] = DEFAULT_PITCH_L
+        # "Hazirlayan" da korunur (bos ise denetleyen adi kullanilir)
+        self.project_info["prepared_by"] = prev_prepared_by or self.fifa_info.get("inspector_name", "")
         self.sequence = build_measurement_sequence(self.rows_count_val, self.cols_count_val)
         self.row_widgets = {}
         self.table_body.clear_widgets()
@@ -2323,8 +2342,8 @@ class StandardsScreen(Screen):
                             ("TPA", "TPA \u00b7 Toplam Oyun Alani (22x35 m)")):
             z = FIBA_STANDARDS[zone]
             self._info_card(title, [
-                ("EC kamera", f"ort > {z['ec_avg']} lx \u00b7 U1 {ge(z['ec_u1'])} \u00b7 U2 {ge(z['ec_u2'])}"),
-                ("EV dikey", f"ort > {z['ev_avg']} lx \u00b7 U1 {ge(z['ev_u1'])} \u00b7 U2 {ge(z['ev_u2'])}"),
+                ("EC kamera", f"ort \u2265 {z['ec_avg']} lx \u00b7 U1 {ge(z['ec_u1'])} \u00b7 U2 {ge(z['ec_u2'])}"),
+                ("EV dikey", f"ort \u2265 {z['ev_avg']} lx \u00b7 U1 {ge(z['ev_u1'])} \u00b7 U2 {ge(z['ev_u2'])}"),
                 ("Yon dengesi", f"min/maks {ge(z['ev_dir_ratio'])}"),
                 ("EH yatay", f"ort \u2265 {z['eh_avg_min']} lx \u00b7 "
                              f"U1 {ge(z['eh_u1'])} \u00b7 U2 {ge(z['eh_u2'])}"),
@@ -4379,7 +4398,7 @@ class ReportScreen(Screen):
 
                 ec = zone["EC"]
                 if ec["avg"] is not None:
-                    crit_pdf_row("EC Ortalama >", f"{th['ec_avg']}", f"{ec['avg']:.0f}",
+                    crit_pdf_row("EC Ortalama >=", f"{th['ec_avg']}", f"{ec['avg']:.0f}",
                                  ec["avg"] >= th["ec_avg"])
                     crit_pdf_row("EC Duzgunluk U1 >=", f"{th['ec_u1']:.2f}", f"{ec['u1']:.2f}",
                                  ec["u1"] >= th["ec_u1"])
@@ -4389,7 +4408,7 @@ class ReportScreen(Screen):
                     crit_pdf_row("EC", f">={th['ec_avg']}", f"Olculmedi (0/{ec['total_count']})", False)
 
                 for d_name, d_res in zone["EV"]["per_direction"].items():
-                    crit_pdf_row(f"EV {d_name} Ortalama >", f"{th['ev_avg']}", f"{d_res['avg']:.0f}",
+                    crit_pdf_row(f"EV {d_name} Ortalama >=", f"{th['ev_avg']}", f"{d_res['avg']:.0f}",
                                  d_res["avg"] >= th["ev_avg"])
                     crit_pdf_row(f"EV {d_name} Duzgunluk U1 >=", f"{th['ev_u1']:.2f}",
                                  f"{d_res['u1']:.2f}", d_res["u1"] >= th["ev_u1"])
@@ -5610,7 +5629,7 @@ class ReportScreen(Screen):
 
             ec = zone["EC"]
             if ec["avg"] is not None:
-                rows = [("Ortalama >", f"{th['ec_avg']}", f"{ec['avg']:.0f}", ec["avg"] >= th["ec_avg"]),
+                rows = [("Ortalama >=", f"{th['ec_avg']}", f"{ec['avg']:.0f}", ec["avg"] >= th["ec_avg"]),
                         *uni("ec", th["ec_u1"], th["ec_u2"], ec)]
             else:
                 rows = [("Olculmedi", f">={th['ec_avg']}", f"0/{ec['total_count']}", False)]
@@ -5618,7 +5637,7 @@ class ReportScreen(Screen):
 
             for d_name, d_res in zone["EV"]["per_direction"].items():
                 deg = {"Ev0": "0\u00b0", "Ev90": "90\u00b0", "Ev180": "180\u00b0", "Ev270": "270\u00b0"}[d_name]
-                rows = [("Ortalama >", f"{th['ev_avg']}", f"{d_res['avg']:.0f}", d_res["avg"] >= th["ev_avg"]),
+                rows = [("Ortalama >=", f"{th['ev_avg']}", f"{d_res['avg']:.0f}", d_res["avg"] >= th["ev_avg"]),
                         *uni("ev", th["ev_u1"], th["ev_u2"], d_res)]
                 self.content_area.add_widget(plane_card(f"Ev {deg} - Dikey", d_res["ok"], rows))
 
@@ -6227,12 +6246,40 @@ class ReportScreen(Screen):
                                   font_size=sp(13), size_hint_y=None, height=dp(96), write_tab=False,
                                   hint_text="Yazarsaniz son sayfa Notlar ve Onay olur")
         note_ti.padding = [dp(6), dp(8), dp(6), dp(8)]
+        _min_h = dp(96)
+
+        def fit_height(inst, *a):
+            # kutu, yazi uzadikca BUYUR (ic kaydirma yok) - sayfa kaydirilir
+            inst.height = max(_min_h, inst.minimum_height + dp(4))
+
+        def keep_cursor_visible(*a):
+            # imlec (yazilan satir) ekranin gorunen bolgesinde kalsin
+            try:
+                if not note_ti.focus or not self.scroll.children:
+                    return
+                cx, cy = note_ti.to_window(*note_ti.cursor_pos)
+                sv = self.scroll
+                _, sv_bottom = sv.to_window(sv.x, sv.y)
+                margin = dp(60)
+                extra = (sv_bottom + margin) - (cy - note_ti.line_height)
+                total = self.content_area.height - sv.height
+                if extra > 0 and total > 0:
+                    sv.scroll_y = max(0.0, sv.scroll_y - extra / total)
+            except Exception:
+                pass
+
+        def on_note_text(inst, value):
+            ms.project_info["report_note"] = value
+            Clock.schedule_once(keep_cursor_visible, 0.05)
 
         def on_note_focus(instance, value):
-            if not value:
+            if value:
+                Clock.schedule_once(keep_cursor_visible, 0.35)   # klavye acilinca
+            else:
                 ms.project_info["report_note"] = instance.text
                 ms.save_session()
-        note_ti.bind(focus=on_note_focus)
+        note_ti.bind(minimum_height=fit_height, text=on_note_text, focus=on_note_focus)
+        fit_height(note_ti)
         proj.add_widget(note_ti)
         proj.add_widget(Widget(size_hint_y=None, height=dp(6)))
         proj.bind(minimum_height=proj.setter("height"))
@@ -6418,7 +6465,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v51"
+    APP_VERSION = "v52"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)
