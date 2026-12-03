@@ -17,7 +17,7 @@ from kivy.animation import Animation
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.gridlayout import GridLayout
-from kivy.uix.scrollview import ScrollView
+from kivy.uix.scrollview import ScrollView as _KScrollView
 from kivy.uix.popup import Popup as _KPopup
 from kivy.uix.screenmanager import ScreenManager, Screen, NoTransition
 from kivy.uix.widget import Widget
@@ -33,6 +33,48 @@ from kivy.uix.button import Button as _KButton
 from kivy.uix.textinput import TextInput as _KTextInput
 import i18n
 from i18n import tx
+
+
+class ScrollView(_KScrollView):
+    """Kivy ScrollView'in kaydirma-efekti (effect_y) ile gercek konumu (scroll_y) arasinda
+    kopukluk olusabiliyor: icerik yuksekligi sonradan degisince, ekran yeniden kurulunca
+    ya da scroll_y programatik atanınca efekt ESKI konumda kalir ve kullanici parmagini
+    kaydirdigi anda gorunum o eski konuma (cogu zaman en alta) ZIPLAR - "yukari
+    kaydiriyorum ama otomatik asagi gidiyor" hatasi. Her yeni dokunusun BASINDA efektin
+    sinirlari ve degeri gercek konumdan yeniden hesaplanarak bu kopukluk daima giderilir."""
+    def reset_touch_state(self):
+        """Kayip/yarim kalmis dokunusu temizler (bkz. sinif aciklamasi)."""
+        old = getattr(self, "_touch", None)
+        if old:
+            try:
+                old.ungrab(self)
+            except Exception:
+                pass
+        self._touch = None
+        for e in (self.effect_x, self.effect_y):
+            if e:
+                try:
+                    e.velocity = 0
+                    e.is_manual = False
+                except Exception:
+                    pass
+
+    def on_touch_down(self, touch):
+        if self.collide_point(*touch.pos):
+            # Kivy'de self._touch doluyken yeni dokunuslar KAYDIRMA olarak islenmez
+            # (yalnizca tiklama olarak cocuklara gider). Dosya secici/uygulama duraklatma
+            # ya da kayip 'parmak kalkti' olayi sonrasi _touch bos kalirsa ekran bir daha
+            # kaymaz ("takiliyor, yukari kaydiramiyorum"). Yeni bir parmak degdiginde eski
+            # dokunus artik gecersizdir: temizle.
+            if getattr(self, "_touch", None) and self._touch is not touch:
+                self.reset_touch_state()
+            btn = getattr(touch, "button", None) or ""
+            if not btn.startswith("scroll"):
+                try:
+                    self._update_effect_bounds()
+                except Exception:
+                    pass
+        return super().on_touch_down(touch)
 
 
 class Popup(_KPopup):
@@ -2596,37 +2638,28 @@ class ControlScreen(Screen):
             self.dataset_buttons[name] = btn
         self.root_box.add_widget(selector_row)
 
-        # --- Yakinlastirma kontrolleri ---
-        # --- MAUR gorunumu acma/kapama ---
+        # --- Tek satirda: yakinlastirma (-, %, +), sigdir ve MAUR gorunumu ---
+        # Parmakla (pinch) yakinlastirma KALDIRILDI (gercek cihazda goruntu bozulmalarina
+        # yol acti) - +/- butonlari TEK ve guvenilir yontem.
         self.maur_mode = False
-        self.maur_btn = FlatButton(text="MAUR Gorunumu: Kapali", bg_color=CARD_LIGHT,
-                                    font_size=sp(13), size_hint_y=None, height=dp(40))
-        self.maur_btn.bind(on_release=lambda b: self.toggle_maur())
-        self.root_box.add_widget(self.maur_btn)
-
-        zoom_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
+        zoom_row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
         zoom_out_btn = FlatButton(text="-", bg_color=CARD_LIGHT, font_size=sp(18), bold=True,
-                                   size_hint_x=0.2)
+                                   size_hint_x=0.13)
         zoom_out_btn.bind(on_release=lambda b: self.change_zoom(-0.2))
-        self.zoom_label = FlatButton(text="100%", bg_color=CARD, font_size=sp(13),
-                                      color=TEXT_MUTED, size_hint_x=0.6)
+        self.zoom_label = FlatButton(text="100%", bg_color=CARD, font_size=sp(12.5),
+                                      color=TEXT_MUTED, size_hint_x=0.2)
         self.zoom_label.bind(on_release=lambda b: self.reset_zoom())
         zoom_in_btn = FlatButton(text="+", bg_color=CARD_LIGHT, font_size=sp(18), bold=True,
-                                  size_hint_x=0.2)
+                                  size_hint_x=0.13)
         zoom_in_btn.bind(on_release=lambda b: self.change_zoom(0.2))
-        zoom_row.add_widget(zoom_out_btn)
-        zoom_row.add_widget(self.zoom_label)
-        zoom_row.add_widget(zoom_in_btn)
-        # Parmakla (pinch) yakinlastirma KALDIRILDI (gercek cihazda ciddi
-        # goruntu bozulmalarina yol acti ve bu ortamda guvenle
-        # duzeltilemedi) - +/- butonlari artik TEK ve GUVENILIR
-        # yakinlastirma yontemi, bu yuzden ekranda GORUNUR olmali.
-        self.root_box.add_widget(zoom_row)
-
-        fit_btn = FlatButton(text="Tumunu Sigdir", bg_color=CARD_LIGHT, font_size=sp(13),
-                              size_hint_y=None, height=dp(38))
+        fit_btn = FlatButton(text="Sigdir", bg_color=CARD_LIGHT, font_size=sp(12.5), size_hint_x=0.24)
         fit_btn.bind(on_release=self.fit_to_screen)
-        self.root_box.add_widget(fit_btn)
+        self.maur_btn = FlatButton(text="MAUR: Kapali", bg_color=CARD_LIGHT, font_size=sp(12.5),
+                                    size_hint_x=0.30)
+        self.maur_btn.bind(on_release=lambda b: self.toggle_maur())
+        for w_ in (zoom_out_btn, self.zoom_label, zoom_in_btn, fit_btn, self.maur_btn):
+            zoom_row.add_widget(w_)
+        self.root_box.add_widget(zoom_row)
 
         # --- Icerik alani (her sekmeye girildiginde yeniden kurulur) ---
         self.content_area = BoxLayout(orientation="vertical", spacing=dp(10),
@@ -2655,7 +2688,7 @@ class ControlScreen(Screen):
         self.maur_btn.bg_instr.rgba = new_bg
         self.maur_btn._base_color = new_bg
         self.maur_btn.color = text_color_for_bg(new_bg)
-        self.maur_btn.text = f"MAUR Gorunumu: {'Acik' if self.maur_mode else 'Kapali'}"
+        self.maur_btn.text = f"MAUR: {'Acik' if self.maur_mode else 'Kapali'}"
         self._build_heatmap()
 
     def reset_zoom(self):
@@ -2704,7 +2737,7 @@ class ControlScreen(Screen):
         no_maur = is_fiba or ms.org == FREE_ORG
         if no_maur and self.maur_mode:
             self.maur_mode = False  # FIBA ve Serbest olcumde MAUR kavrami yok - zorla kapat
-        self.maur_btn.height = 0 if no_maur else dp(40)
+        self.maur_btn.size_hint_x = 0 if no_maur else 0.30
         self.maur_btn.opacity = 0 if no_maur else 1
         self.maur_btn.disabled = no_maur
         if ms.org == FREE_ORG and ms.free_probes and self.current_dataset not in ms.free_probes:
@@ -3163,6 +3196,106 @@ class ControlScreen(Screen):
         summary_card = build_summary_card("Ozet", list(by_pos.values()))
         if summary_card:
             self.content_area.add_widget(summary_card)
+
+
+class ResultMark(Widget):
+    """Uygun (tik) / uygun degil (carpi) isareti - yazi tipine bagli degil, cizilir."""
+    def __init__(self, ok, **kwargs):
+        super().__init__(size_hint=(None, None), size=(dp(16), dp(16)), **kwargs)
+        self.ok = ok
+        self.bind(pos=self._draw, size=self._draw)
+        self._draw()
+
+    def _draw(self, *a):
+        self.canvas.clear()
+        x, y, w, h = self.x, self.y, self.width, self.height
+        with self.canvas:
+            if self.ok:
+                Color(*GREEN_TXT)
+                Line(points=[x + w * .12, y + h * .52, x + w * .40, y + h * .22, x + w * .88, y + h * .80],
+                     width=dp(1.6), cap="round", joint="round")
+            else:
+                Color(*RED_TXT)
+                Line(points=[x + w * .18, y + h * .18, x + w * .82, y + h * .82], width=dp(1.6), cap="round")
+                Line(points=[x + w * .18, y + h * .82, x + w * .82, y + h * .18], width=dp(1.6), cap="round")
+
+
+def status_pill(ok, text_ok="UYGUN", text_bad="UYGUN DEGIL"):
+    txt = text_ok if ok else text_bad
+    pill = Card(bg_color=SUCCESS_TINT if ok else DANGER_TINT, radius=11, border_color=None,
+                size_hint=(None, None), size=(dp(30 + 7.2 * len(tx(txt))), dp(22)), padding=[dp(8), 0, dp(8), 0])
+    pill.add_widget(Label(text=txt, font_size=sp(10), bold=True, color=GREEN_TXT if ok else RED_TXT))
+    return pill
+
+
+def left_label(text, size=12, color=None, bold=False, h=None, halign="left"):
+    l = Label(text=text, font_size=sp(size), color=color or TEXT, bold=bold, halign=halign, valign="middle",
+              size_hint_y=None, height=h or dp(22), shorten=True, shorten_from="right")
+    l.bind(size=lambda i, v: setattr(i, "text_size", v))
+    return l
+
+
+def verdict_banner(ok, subline):
+    """Genel sonuc: renkli serit kart (baslik + alt satir)."""
+    card = Card(bg_color=SUCCESS_TINT if ok else DANGER_TINT, radius=14,
+                border_color=SUCCESS if ok else DANGER, orientation="vertical",
+                size_hint_y=None, height=dp(66), padding=[dp(16), dp(8), dp(16), dp(8)], spacing=dp(2))
+    card.add_widget(left_label("Kriterleri karsiliyor" if ok else "Kriterleri karsilamiyor", size=15.5,
+                               bold=True, color=GREEN_TXT if ok else RED_TXT, h=dp(26)))
+    card.add_widget(left_label(subline, size=11, color=TEXT_MUTED, h=dp(18)))
+    return card
+
+
+def plane_card(title, ok, rows, note=None):
+    """Bir olcum duzlemi icin kart: baslik + durum rozeti + satirlar.
+    rows: [(kriter, referans, olculen, ok)]"""
+    card = Card(bg_color=CARD, radius=14, orientation="vertical", size_hint_y=None,
+                padding=[dp(14), dp(10), dp(14), dp(8)], spacing=dp(0))
+    head = BoxLayout(size_hint_y=None, height=dp(30), spacing=dp(8))
+    head.add_widget(left_label(title, size=13.5, bold=True, h=dp(30)))
+    if ok is not None:
+        anchor = AnchorLayout(anchor_x="right", anchor_y="center", size_hint_x=None, width=dp(30 + 7.2 * len(tx("UYGUN DEGIL" if not ok else "UYGUN"))))
+        anchor.add_widget(status_pill(ok))
+        head.add_widget(anchor)
+    card.add_widget(head)
+    for i, (kriter, ref, val, r_ok) in enumerate(rows):
+        row = BoxLayout(size_hint_y=None, height=dp(32), spacing=dp(6))
+        row.add_widget(left_label(kriter, size=11.5, color=TEXT_MUTED, h=dp(32)))
+        rl = left_label(ref, size=11, color=TEXT_MUTED, h=dp(32), halign="right")
+        rl.size_hint_x = None
+        rl.width = dp(84)
+        row.add_widget(rl)
+        vl = left_label(val, size=12.5, bold=True, color=GREEN_TXT if r_ok else RED_TXT, h=dp(32), halign="right")
+        vl.size_hint_x = None
+        vl.width = dp(56)
+        row.add_widget(vl)
+        mk = AnchorLayout(size_hint_x=None, width=dp(20), anchor_x="center", anchor_y="center")
+        mk.add_widget(ResultMark(bool(r_ok)))
+        row.add_widget(mk)
+        with row.canvas.before:
+            Color(*BORDER)
+            ln = Line(points=[0, 0, 0, 0], width=1)
+        row.bind(pos=lambda i, v, ln=ln: setattr(ln, "points", [i.x, i.y, i.right, i.y]),
+                 size=lambda i, v, ln=ln: setattr(ln, "points", [i.x, i.y, i.right, i.y]))
+        card.add_widget(row)
+    if note:
+        card.add_widget(left_label(note, size=10.5, color=TEXT_MUTED, h=dp(24)))
+    card.bind(minimum_height=card.setter("height"))
+    return card
+
+
+def zone_toggle(current, on_select):
+    """PPA / TPA gecisi (FIBA raporu)."""
+    box = Card(bg_color=CARD_LIGHT, radius=10, border_color=None, size_hint_y=None, height=dp(40),
+               padding=dp(3), spacing=dp(3))
+    for val, text in (("PPA", "PPA"), ("TPA", "TPA")):
+        active = (val == current)
+        b = FlatButton(text=text, bg_color=(TEXT if active else CARD_LIGHT), radius=8, font_size=sp(12.5), bold=active)
+        if active:
+            b.color = CARD
+        b.bind(on_release=lambda x, v=val: on_select(v))
+        box.add_widget(b)
+    return box
 
 
 class ReportScreen(Screen):
@@ -5322,125 +5455,65 @@ class ReportScreen(Screen):
         if not data:
             return
 
-        info_card = Card(bg_color=CARD, radius=14, orientation="vertical",
-                          padding=[dp(16), dp(12), dp(16), dp(12)], spacing=dp(4),
-                          size_hint_y=None)
-        standard_text = f"Standart: FIBA - {data['level']}" if data['level'] else "Standart: FIBA"
-        info_card.add_widget(Label(text=standard_text, font_size=sp(14),
-                                    bold=True, color=TEXT, size_hint_y=None, height=dp(22),
-                                    halign="left", text_size=(dp(300), None)))
         is_incomplete = len(measured) < total_points
-        count_color = RED_TXT if is_incomplete else GREEN_TXT
-        count_label = Label(text=f"Izgara: {ms.rows_count_val} x {ms.cols_count_val}   |   "
-                                  f"Olculen: {len(measured)}/{total_points} nokta"
-                                  + ("  (EKSIK)" if is_incomplete else ""),
-                             font_size=sp(12.5), color=count_color, bold=is_incomplete,
-                             size_hint_y=None, height=dp(20), halign="left",
-                             text_size=(dp(300), None))
-        info_card.add_widget(count_label)
-        cam_label = Label(text=f"PPA Kenar Payi: {data['ppa_margin']} halka   |   "
-                                f"EC: Alici Kafa No.0 (ayri olcum)",
-                           font_size=sp(11.5), color=TEXT_MUTED, size_hint_y=None,
-                           height=dp(18), halign="left", text_size=(dp(300), None))
-        info_card.add_widget(cam_label)
-        info_card.bind(minimum_height=info_card.setter("height"))
-        self.content_area.add_widget(info_card)
+        sub = (f"FIBA \u00b7 PPA + TPA \u00b7 {len(measured)}/{total_points} nokta"
+               + ("  (EKSIK)" if is_incomplete else ""))
+        self.content_area.add_widget(verdict_banner(data["all_pass"], sub))
+        note = left_label(f"PPA Kenar Payi: {data['ppa_margin']} halka   |   EC: Alici Kafa No.0 (ayri olcum)",
+                          size=10.5, color=TEXT_MUTED, h=dp(20))
+        self.content_area.add_widget(note)
 
-        verdict_ok = data["all_pass"]
-        verdict_card = Card(bg_color=SUCCESS_TINT if verdict_ok else DANGER_TINT,
-                             border_color=SUCCESS if verdict_ok else DANGER, radius=14,
-                             size_hint_y=None, height=dp(46))
-        verdict_lbl = Label(text="KRITERLERI KARSILIYOR" if verdict_ok else "KRITERLERI KARSILAMIYOR",
-                             font_size=sp(15), bold=True,
-                             color=GREEN_TXT if verdict_ok else RED_TXT)
-        verdict_card.add_widget(verdict_lbl)
-        self.content_area.add_widget(verdict_card)
+        cur_zone = getattr(self, "_fiba_zone", "PPA")
+        if data["zones"].get(cur_zone) is None:
+            cur_zone = "PPA" if data["zones"].get("PPA") else "TPA"
+        self._fiba_zone = cur_zone
 
-        zone_titles = {"PPA": "PPA - Ana Oyun Alani", "TPA": "TPA - Toplam Oyun Alani"}
-        COLW = [0.34, 0.20, 0.20, 0.26]
+        def pick_zone(z):
+            if z == self._fiba_zone:
+                return
+            self._fiba_zone = z
+            self._build_report()
+            Clock.schedule_once(lambda dt: set_scroll(self.scroll, y=1), 0)
+        self.content_area.add_widget(zone_toggle(cur_zone, pick_zone))
 
-        def add_wide_row(container, text, bg):
-            wrap = TableRow(bg)
-            lbl = Label(text=text, font_size=sp(12.5), bold=True, color=TEXT)
-            wrap.add_widget(lbl)
-            container.add_widget(wrap)
-
-        def add_crit_row(container, kriter, referans, olculen, ok, pos):
-            row_bg = ROW_A if pos % 2 == 0 else ROW_B
-            row = TableRow(row_bg)
-            for i, (txt, col) in enumerate([
-                (kriter, TEXT_MUTED), (referans, TEXT_MUTED),
-                (olculen, GREEN_TXT if ok else RED_TXT),
-                ("UYGUN" if ok else "UYGUN DEGIL", GREEN_TXT if ok else RED_TXT),
-            ]):
-                lbl = Label(text=txt, font_size=sp(11), bold=(i >= 2), color=col, size_hint_x=COLW[i])
-                row.add_widget(lbl)
-            container.add_widget(row)
-
-        for zone_name in ["PPA", "TPA"]:
-            zone = data["zones"].get(zone_name)
-            if zone is None:
-                continue
-            zone_ok = zone["zone_ok"]
-            zone_title_lbl = Label(
-                text=f"{zone_titles[zone_name]}  ({'UYGUN' if zone_ok else 'UYGUN DEGIL'})",
-                font_size=sp(14), bold=True, color=GREEN_TXT if zone_ok else RED_TXT,
-                size_hint_y=None, height=dp(26), halign="left")
-            zone_title_lbl.bind(size=lambda i, v: setattr(i, "text_size", v))
-            self.content_area.add_widget(zone_title_lbl)
-
-            table_card = Card(bg_color=CARD, radius=14, orientation="vertical", padding=0)
-            header = TableRow(HEADER_BG)
-            for i, h in enumerate(["Kriter", "Referans", "Olculen", "Sonuc"]):
-                header.add_widget(Label(text=h, font_size=sp(11), bold=True, color=TEXT_MUTED,
-                                         size_hint_x=COLW[i]))
-            table_card.add_widget(header)
-
+        zone_name = cur_zone
+        zone = data["zones"].get(zone_name)
+        if zone is not None:
             th = FIBA_STANDARDS[zone_name]
-            pos = 0
+            zone_titles = {"PPA": "PPA - Ana Oyun Alani", "TPA": "TPA - Toplam Oyun Alani"}
+            self.content_area.add_widget(left_label(
+                zone_titles[zone_name], size=12, color=TEXT_MUTED, bold=True, h=dp(26)))
 
-            add_wide_row(table_card, "EC (Ana Kamera)", HEADER_BG)
+            def uni(prefix, th_u1, th_u2, res):
+                return [("Duzgunluk U1 >=", f"{th_u1:.2f}", f"{res['u1']:.2f}", res["u1"] >= th_u1),
+                        ("Duzgunluk U2 >=", f"{th_u2:.2f}", f"{res['u2']:.2f}", res["u2"] >= th_u2)]
+
             ec = zone["EC"]
             if ec["avg"] is not None:
-                add_crit_row(table_card, "Ortalama >", f"{th['ec_avg']}", f"{ec['avg']:.0f}",
-                              ec["avg"] >= th["ec_avg"], pos); pos += 1
-                add_crit_row(table_card, "Duzgunluk U1 >=", f"{th['ec_u1']:.2f}", f"{ec['u1']:.2f}",
-                              ec["u1"] >= th["ec_u1"], pos); pos += 1
-                add_crit_row(table_card, "Duzgunluk U2 >=", f"{th['ec_u2']:.2f}", f"{ec['u2']:.2f}",
-                              ec["u2"] >= th["ec_u2"], pos); pos += 1
+                rows = [("Ortalama >", f"{th['ec_avg']}", f"{ec['avg']:.0f}", ec["avg"] >= th["ec_avg"]),
+                        *uni("ec", th["ec_u1"], th["ec_u2"], ec)]
             else:
-                add_crit_row(table_card, "Olculmedi", f">={th['ec_avg']}",
-                              f"0/{ec['total_count']}", False, pos); pos += 1
+                rows = [("Olculmedi", f">={th['ec_avg']}", f"0/{ec['total_count']}", False)]
+            self.content_area.add_widget(plane_card("EC - Ana Kamera", ec["ok"], rows))
 
             for d_name, d_res in zone["EV"]["per_direction"].items():
-                deg = {"Ev0": "0°", "Ev90": "90°", "Ev180": "180°", "Ev270": "270°"}[d_name]
-                add_wide_row(table_card, f"EV - Dikey {deg}", HEADER_BG)
-                add_crit_row(table_card, "Ortalama >", f"{th['ev_avg']}", f"{d_res['avg']:.0f}",
-                              d_res["avg"] >= th["ev_avg"], pos); pos += 1
-                add_crit_row(table_card, "Duzgunluk U1 >=", f"{th['ev_u1']:.2f}", f"{d_res['u1']:.2f}",
-                              d_res["u1"] >= th["ev_u1"], pos); pos += 1
-                add_crit_row(table_card, "Duzgunluk U2 >=", f"{th['ev_u2']:.2f}", f"{d_res['u2']:.2f}",
-                              d_res["u2"] >= th["ev_u2"], pos); pos += 1
+                deg = {"Ev0": "0\u00b0", "Ev90": "90\u00b0", "Ev180": "180\u00b0", "Ev270": "270\u00b0"}[d_name]
+                rows = [("Ortalama >", f"{th['ev_avg']}", f"{d_res['avg']:.0f}", d_res["avg"] >= th["ev_avg"]),
+                        *uni("ev", th["ev_u1"], th["ev_u2"], d_res)]
+                self.content_area.add_widget(plane_card(f"Ev {deg} - Dikey", d_res["ok"], rows))
 
-            add_wide_row(table_card, "EV - Yonler Arasi Denge", HEADER_BG)
-            add_crit_row(table_card, "Min/Maks >=", f"{th['ev_dir_ratio']:.2f}",
-                          f"{zone['EV']['dir_ratio']:.2f}", zone["EV"]["dir_ratio_ok"], pos); pos += 1
+            self.content_area.add_widget(plane_card(
+                "Ev - Yonler Arasi Denge", zone["EV"]["dir_ratio_ok"],
+                [("Min/Maks >=", f"{th['ev_dir_ratio']:.2f}", f"{zone['EV']['dir_ratio']:.2f}",
+                  zone["EV"]["dir_ratio_ok"])]))
 
-            add_wide_row(table_card, "EH (Yatay)", HEADER_BG)
             eh = zone["EH"]
             if eh["avg"] is not None:
-                add_crit_row(table_card, "Ortalama (aralik)", f"{th['eh_avg_min']}-{th['eh_avg_max']}",
-                              f"{eh['avg']:.0f}", eh["avg_ok"], pos); pos += 1
-                add_crit_row(table_card, "Duzgunluk U1 >=", f"{th['eh_u1']:.2f}", f"{eh['u1']:.2f}",
-                              eh["u1"] >= th["eh_u1"], pos); pos += 1
-                add_crit_row(table_card, "Duzgunluk U2 >=", f"{th['eh_u2']:.2f}", f"{eh['u2']:.2f}",
-                              eh["u2"] >= th["eh_u2"], pos); pos += 1
+                rows = [("Ortalama (aralik)", f"{th['eh_avg_min']}-{th['eh_avg_max']}", f"{eh['avg']:.0f}", eh["avg_ok"]),
+                        *uni("eh", th["eh_u1"], th["eh_u2"], eh)]
             else:
-                add_crit_row(table_card, "Olculmedi", f"{th['eh_avg_min']}-{th['eh_avg_max']}",
-                              f"0/{eh['total_count']}", False, pos); pos += 1
-
-            table_card.bind(minimum_height=table_card.setter("height"))
-            self.content_area.add_widget(table_card)
+                rows = [("Olculmedi", f"{th['eh_avg_min']}-{th['eh_avg_max']}", f"0/{eh['total_count']}", False)]
+            self.content_area.add_widget(plane_card("Eh - Yatay", eh["ok"], rows))
 
         # --- Isik Kaynagi (Tablo 6): Flicker/CRI/Renk Sicakligi - TPA'nin her noktasi
         #     icin gecerli, elle girilen bilgiler (Ek Rapor Bilgilerini Duzenle'den) ---
@@ -5472,9 +5545,9 @@ class ReportScreen(Screen):
 
         # --- Disa aktarma butonlari (FIFA/UEFA'da zaten vardi - FIBA'da UNUTULMUSTU) ---
         export_row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))
-        pdf_btn = FlatButton(text="PDF Olarak Kaydet", bg_color=ACCENT, font_size=sp(13))
+        pdf_btn = FlatButton(text="PDF Olarak Kaydet", bg_color=ACCENT, font_size=sp(13), bold=True)
         pdf_btn.bind(on_release=lambda b: self.export_pdf())
-        excel_btn = FlatButton(text="Excel Olarak Kaydet", bg_color=ACCENT, font_size=sp(13))
+        excel_btn = FlatButton(text="Excel Olarak Kaydet", bg_color=CARD_LIGHT, font_size=sp(13), bold=True)
         excel_btn.bind(on_release=lambda b: self.export_excel())
         export_row.add_widget(pdf_btn)
         export_row.add_widget(excel_btn)
@@ -5822,9 +5895,9 @@ class ReportScreen(Screen):
         self.content_area.add_widget(table_card)
 
         export_row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))
-        pdf_btn = FlatButton(text="PDF Olarak Kaydet", bg_color=ACCENT, font_size=sp(13))
+        pdf_btn = FlatButton(text="PDF Olarak Kaydet", bg_color=ACCENT, font_size=sp(13), bold=True)
         pdf_btn.bind(on_release=lambda b: self.export_pdf())
-        excel_btn = FlatButton(text="Excel Olarak Kaydet", bg_color=ACCENT, font_size=sp(13))
+        excel_btn = FlatButton(text="Excel Olarak Kaydet", bg_color=CARD_LIGHT, font_size=sp(13), bold=True)
         excel_btn.bind(on_release=lambda b: self.export_excel())
         export_row.add_widget(pdf_btn)
         export_row.add_widget(excel_btn)
@@ -6037,8 +6110,8 @@ class ReportScreen(Screen):
 
         def make_field(label_text, key):
             row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(8))
-            lbl = Label(text=label_text, font_size=sp(12), color=TEXT_MUTED,
-                        size_hint_x=0.36, halign="left", valign="middle")
+            lbl = Label(text=label_text, font_size=sp(11.5), color=TEXT_MUTED,
+                        size_hint_x=0.42, halign="left", valign="middle", shorten=True, shorten_from="right")
             lbl.bind(size=lambda i, v: setattr(i, "text_size", v))
             row.add_widget(lbl)
             field_card = Card(bg_color=CARD_LIGHT, radius=8)
@@ -6060,12 +6133,12 @@ class ReportScreen(Screen):
         proj_card.bind(minimum_height=proj_card.setter("height"))
         self.content_area.add_widget(proj_card)
 
-        fifa_btn = FlatButton(text="Ek Rapor Bilgilerini Duzenle", bg_color=ACCENT,
+        fifa_btn = FlatButton(text="Ek Rapor Bilgilerini Duzenle", bg_color=CARD_LIGHT,
                                font_size=sp(13), bold=True, size_hint_y=None, height=dp(46))
         fifa_btn.bind(on_release=lambda b: self._open_fifa_info_popup())
         self.content_area.add_widget(fifa_btn)
 
-        self.photos_btn = FlatButton(text=self._photos_btn_text(), bg_color=ACCENT,
+        self.photos_btn = FlatButton(text=self._photos_btn_text(), bg_color=CARD_LIGHT,
                                       font_size=sp(13), bold=True, size_hint_y=None, height=dp(46))
         self.photos_btn.bind(on_release=lambda b: self._open_photos_popup())
         self.content_area.add_widget(self.photos_btn)
@@ -6102,25 +6175,6 @@ class ReportScreen(Screen):
 
         thresholds = STANDARDS[ms.org][ms.level]
 
-        # --- Bilgi karti (standart + izgara) ---
-        info_card = Card(bg_color=CARD, radius=14, orientation="vertical",
-                          padding=[dp(16), dp(12), dp(16), dp(12)], spacing=dp(4),
-                          size_hint_y=None)
-        info_card.add_widget(Label(text=f"Standart: {ms.org} - {ms.level}", font_size=sp(14),
-                                    bold=True, color=TEXT, size_hint_y=None, height=dp(22),
-                                    halign="left", text_size=(dp(300), None)))
-        is_incomplete = len(measured) < total_points
-        count_color = RED_TXT if is_incomplete else GREEN_TXT
-        count_label = Label(text=f"Izgara: {ms.rows_count_val} x {ms.cols_count_val}   |   "
-                                  f"Olculen: {len(measured)}/{total_points} nokta"
-                                  + ("  (EKSIK)" if is_incomplete else ""),
-                             font_size=sp(12.5), color=count_color, bold=is_incomplete,
-                             size_hint_y=None, height=dp(20), halign="left",
-                             text_size=(dp(300), None))
-        info_card.add_widget(count_label)
-        info_card.bind(minimum_height=info_card.setter("height"))
-        self.content_area.add_widget(info_card)
-
         data = self._compute_report_data()
         plane_groups = data["plane_groups"]
         all_pass = data["all_pass"]
@@ -6129,83 +6183,32 @@ class ReportScreen(Screen):
         maur_total_fail = data["maur_total_fail"]
         maur_ok = data["maur_ok"]
 
-        # --- Genel sonuc banner ---
-        verdict_card = Card(bg_color=SUCCESS_TINT if all_pass else DANGER_TINT,
-                             radius=14, border_color=SUCCESS if all_pass else DANGER,
-                             size_hint_y=None, height=dp(56), padding=[dp(16), 0, dp(16), 0])
-        verdict_text = ("KRITERLERI KARSILIYOR" if all_pass else "KRITERLERI KARSILAMIYOR")
-        verdict_card.add_widget(Label(text=verdict_text, font_size=sp(16), bold=True,
-                                       color=GREEN_TXT if all_pass else RED_TXT))
-        self.content_area.add_widget(verdict_card)
-
-        # --- Detay tablosu: her duzlem icin Kriter / Referans / Olculen / Sonuc ---
-        table_card = Card(bg_color=CARD, radius=14, orientation="vertical", padding=0,
-                           size_hint_y=None)
-        COLW = [0.34, 0.20, 0.20, 0.26]
-
-        def add_wide_row(container, text, bg):
-            wrap = TableRow(bg)
-            lbl = Label(text=text, font_size=sp(12.5), bold=True, color=TEXT)
-            wrap.add_widget(lbl)
-            container.add_widget(wrap)
-
-        header = TableRow(HEADER_BG)
-        header.cell_labels = []
-        for i, h in enumerate(["Kriter", "Referans", "Olculen", "Sonuc"]):
-            w = COLW[i]
-            lbl = Label(text=h, font_size=sp(11.5), bold=True, color=TEXT_MUTED, size_hint_x=w)
-            header.add_widget(lbl)
-            header.cell_labels.append(lbl)
-        table_card.add_widget(header)
+        is_incomplete = len(measured) < total_points
+        sub = (f"{ms.org} \u00b7 {ms.level} \u00b7 {len(measured)}/{total_points} nokta"
+               + ("  (EKSIK)" if is_incomplete else ""))
+        self.content_area.add_widget(verdict_banner(all_pass, sub))
 
         for plane_title, criteria in plane_groups:
-            add_wide_row(table_card, plane_title, HEADER_BG)
-            for pos, (kriter, referans, olculen, ok) in enumerate(criteria):
-                row_bg = ROW_A if pos % 2 == 0 else ROW_B
-                row = TableRow(row_bg)
-                row.cell_labels = []
-                for i, (txt, col) in enumerate([
-                    (kriter, TEXT_MUTED), (referans, TEXT_MUTED),
-                    (olculen, GREEN_TXT if ok else RED_TXT),
-                    ("UYGUN" if ok else "UYGUN DEGIL", GREEN_TXT if ok else RED_TXT),
-                ]):
-                    lbl = Label(text=txt, font_size=sp(11.5), bold=(i >= 2), color=col,
-                                size_hint_x=COLW[i])
-                    row.add_widget(lbl)
-                    row.cell_labels.append(lbl)
-                table_card.add_widget(row)
+            self.content_area.add_widget(plane_card(plane_title, all(c[3] for c in criteria), criteria))
 
-        table_card.bind(minimum_height=table_card.setter("height"))
-        self.content_area.add_widget(table_card)
-
-        # --- MAUR karti ---
-        maur_card = Card(bg_color=CARD, radius=14, orientation="vertical",
-                          padding=[dp(16), dp(12), dp(16), dp(12)], spacing=dp(6),
-                          size_hint_y=None)
-        maur_card.add_widget(Label(text="MAUR - Komsu Nokta Tekduzeligi", font_size=sp(13.5),
-                                    bold=True, color=TEXT, size_hint_y=None, height=dp(20),
-                                    halign="left", text_size=(dp(300), None)))
         if maur_ratio is None:
-            maur_card.add_widget(Label(text="Bu standart seviyesi icin MAUR belirtilmemis.",
-                                        font_size=sp(12.5), color=TEXT_MUTED, size_hint_y=None,
-                                        height=dp(20), halign="left", text_size=(dp(300), None)))
+            mc = Card(bg_color=CARD, radius=14, orientation="vertical", size_hint_y=None,
+                      padding=[dp(14), dp(10), dp(14), dp(10)], spacing=dp(4))
+            mc.add_widget(left_label("MAUR - Komsu Nokta Tekduzeligi", size=13.5, bold=True, h=dp(28)))
+            mc.add_widget(left_label("Bu standart seviyesi icin MAUR belirtilmemis.", size=11.5,
+                                     color=TEXT_MUTED, h=dp(22)))
+            mc.bind(minimum_height=mc.setter("height"))
+            self.content_area.add_widget(mc)
         else:
-            maur_card.add_widget(Label(
-                text=f"Toplam hata (5 duzlem): {maur_total_fail}   /   izin verilen {maur_max_fail}",
-                font_size=sp(12.5), color=TEXT_MUTED, halign="left",
-                text_size=(dp(300), None), size_hint_y=None, height=dp(20)))
-            maur_card.add_widget(Label(text="UYGUN" if maur_ok else "UYGUN DEGIL",
-                                        font_size=sp(14), bold=True, halign="left",
-                                        text_size=(dp(300), None), size_hint_y=None, height=dp(22),
-                                        color=GREEN_TXT if maur_ok else RED_TXT))
-        maur_card.bind(minimum_height=maur_card.setter("height"))
-        self.content_area.add_widget(maur_card)
+            self.content_area.add_widget(plane_card(
+                "MAUR - Komsu Nokta", maur_ok,
+                [("Toplam hata (5 duzlem)", f"<= {maur_max_fail}", str(maur_total_fail), maur_ok)]))
 
         # --- Disa aktarma butonlari ---
         export_row = BoxLayout(size_hint_y=None, height=dp(50), spacing=dp(10))
-        pdf_btn = FlatButton(text="PDF Olarak Kaydet", bg_color=ACCENT, font_size=sp(13))
+        pdf_btn = FlatButton(text="PDF Olarak Kaydet", bg_color=ACCENT, font_size=sp(13), bold=True)
         pdf_btn.bind(on_release=lambda b: self.export_pdf())
-        excel_btn = FlatButton(text="Excel Olarak Kaydet", bg_color=ACCENT, font_size=sp(13))
+        excel_btn = FlatButton(text="Excel Olarak Kaydet", bg_color=CARD_LIGHT, font_size=sp(13), bold=True)
         excel_btn.bind(on_release=lambda b: self.export_excel())
         export_row.add_widget(pdf_btn)
         export_row.add_widget(excel_btn)
@@ -6226,7 +6229,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v46"
+    APP_VERSION = "v47"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)
@@ -6582,6 +6585,23 @@ class AydinlatmaApp(App):
         apply_palette(load_saved_theme())
         i18n.set_lang(load_saved_lang())
         return RootLayout()
+
+    def on_pause(self):
+        return True
+
+    def on_resume(self):
+        """Dosya secici/baska uygulamadan donunce yarim kalmis dokunuslari temizle."""
+        def walk(w):
+            yield w
+            for c in getattr(w, "children", []):
+                yield from walk(c)
+        try:
+            from kivy.core.window import Window
+            for w in walk(Window):
+                if isinstance(w, ScrollView):
+                    w.reset_touch_state()
+        except Exception:
+            pass
 
     def rebuild_ui(self, tab=None):
         """Tema degistiginde TUM arayuzu (verileri kaybetmeden - oturum

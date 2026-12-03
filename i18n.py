@@ -98,7 +98,7 @@ EN = {
 "Bu Standardi Kullan": "Use This Standard", "Prob ve Hedef Ayarlari": "Probe and Target Settings",
 "EC degeri: Olcum ekraninda, her nokta icin Alici Kafa No.0 kameraya cevrilerek AYRI bir olcum olarak alinir.":
     "EC value: on the Measure screen, it is taken for each point as a SEPARATE measurement with sensor head No.0 turned towards the camera.",
-"Standardi Uygula": "Apply Standard", "Evet, Uygula": "Yes, Apply", "MAUR Gorunumu: Kapali": "MAUR View: Off",
+"Standardi Uygula": "Apply Standard", "Evet, Uygula": "Yes, Apply", "MAUR Gorunumu: Kapali": "MAUR View: Off", "MAUR: Kapali": "MAUR: Off", "MAUR: Acik": "MAUR: On", "Sigdir": "Fit",
 "Tumunu Sigdir": "Fit All", "Dosyadan Ice Aktar": "Import from File", "Dosya yolunu girin:": "Enter the file path:",
 "Yukle": "Load", "Ek Rapor Bilgileri": "Additional Report Information", "Sec": "Select",
 "KRITERLERI KARSILIYOR": "MEETS THE CRITERIA", "KRITERLERI KARSILAMIYOR": "DOES NOT MEET THE CRITERIA",
@@ -246,6 +246,11 @@ EN_PHRASES = [
 ("1. Tur tamamlandi - 2. Turu baslatin", "Round 1 complete - start Round 2"),
 ("Bagli", "Connected"), ("Bağlı", "Connected"), ("Baglanti yok", "Not connected"), ("Baglaniyor", "Connecting"),
 ("Tema", "Theme"), ("RAPOR", "REPORT"), ("Izgara:", "Grid:"),
+("Kriterleri karsiliyor", "Meets the criteria"), ("Kriterleri karsilamiyor", "Does not meet the criteria"),
+("Yonler Arasi Denge", "Balance Between Directions"), ("Ana Kamera", "Main Camera"),
+("Toplam hata (5 duzlem)", "Total failures (5 planes)"), ("Bu yon icin gereksinim yok", "No requirement for this direction"),
+("(EKSIK)", "(INCOMPLETE)"), ("Ortalama (aralik)", "Average (range)"), ("Komsu Nokta Tekduzeligi", "Adjacent Point Uniformity"),
+("Komsu Nokta", "Adjacent Point"), ("aydinlatma", "illuminance"), ("Maksimum", "Maximum"), ("Ozet", "Summary"), ("Cesitlilik", "Diversity"), ("Tamamlandi", "Completed"), ("Tekduzeligi", "Uniformity"), ("Yatay", "Horizontal"), ("Dikey", "Vertical"),
 ]
 _PHR = sorted(EN_PHRASES, key=lambda p: -len(p[0]))
 _DYN = []
