@@ -63,6 +63,8 @@ I = {
     "cct": ("Renk sıcaklığı (Tc)", "Colour temperature (Tc)"), "ra": ("Renk geriverimi (Ra)", "Colour rendering (Ra)"),
     "rg": ("Kamaşma (RG)", "Glare rating (RG)"), "mf": ("Bakım faktörü (MF)", "Maintenance factor (MF)"),
     "sum_title": ("Sonuç Özeti", "Summary of Results"),
+    "sum_sub_v2": ("{date}  ·  {n}/{t} nokta", "{date}  ·  {n}/{t} points"),
+    "lum_photo": ("Armatür fotoğrafı", "Luminaire photograph"),
     "sum_sub": ("{date}  ·  {n}/{t} nokta  ·  değerler ölçüldüğü gibidir",
                 "{date}  ·  {n}/{t} points  ·  values as measured"),
     "complies": ("KRİTERLERİ KARŞILIYOR", "COMPLIES"), "not_complies": ("KRİTERLERİ KARŞILAMIYOR", "DOES NOT COMPLY"),
@@ -109,6 +111,19 @@ I = {
     "notes_title": ("Onay", "Approval"), "notes": ("Notlar", "Notes"),
     "appr_text": ("Bu rapor, belirtilen standart ve ölçüm koşulları kapsamında, sahada alınan ölçümlere dayanılarak hazırlanmıştır.",
                   "This report has been prepared from on-site measurements, within the scope of the stated standard and measurement conditions."),
+    "cs_title_v2": ("Denetim ve Ekipman Bilgileri", "Inspection & Equipment Details"),
+    "scope_note": ("Bu rapor, ŞAH Elektrik tarafından sahada yapılan ölçüm ve denetim sonuçlarını içerir; FIFA / UEFA Kalite Programı sertifikası yerine geçmez.",
+                   "This report contains the results of on-site measurement and inspection carried out by ŞAH Elektrik; it does not replace a FIFA / UEFA Quality Programme certificate."),
+    "lum_count": ("Armatür adedi", "Number of luminaires"), "lum_types": ("Armatür tipleri", "Luminaire types"),
+    "pw_main": ("Ana güç kaynağı", "Main power supply"), "pw_backup": ("Yedek güç kaynağı", "Secondary power supply"),
+    "structure": ("Montaj düzeni", "Mounting configuration"), "damaged": ("Hasarlı armatür oranı", "Damaged luminaires"),
+    "model_dev": ("Modellenen performanstan sapma", "Deviation from modelled performance"),
+    "map_titles": ("Aydınlatma Haritaları", "Illuminance Maps"),
+    "map_marks": ("Kırmızı çerçeve: MAUR hatalı nokta", "Red outline: point with MAUR failure"),
+    "maur_add_title": ("MAUR ve Ek Veriler", "MAUR & Additional Data"),
+    "maur_add_sub": ("Komşu nokta düzgünlüğü ve resmî rapor özetinin ek parametreleri", "Adjacent point uniformity and additional parameters of the official report summary"),
+    "cat_lum": ("Armatür", "Luminaire"), "cat_label": ("Armatür etiketi", "Luminaire label"),
+    "cat_view": ("Saha görünümü", "Site view"), "cat_device": ("Ölçüm cihazı", "Measuring device"),
     "ph_ref": ("Standart referans görselleri", "Standard reference figures"),
     "ph_site": ("Saha fotoğrafları", "Site photographs"),
     "ph_fig_bad": ("Şekil 1 · Kötü yüz modelleme örneği", "Figure 1 · Example of poor face modelling"),
@@ -154,6 +169,8 @@ I = {
     "ev_avg": ("EV ortalama (her yön)", "EV average (each direction)"), "ev_u": ("EV U1 / U2", "EV U1 / U2"),
     "ev_ratio": ("EV yön oranı (min/maks)", "EV direction ratio (min/max)"), "eh_avg": ("EH ortalama (aralık)", "EH average (range)"),
     "eh_u": ("EH U1 / U2", "EH U1 / U2"),
+    "fiba_sum_sub_v2": ("{date}  ·  {n}/{t} nokta", "{date}  ·  {n}/{t} points"),
+    "fiba_grid_sub_v2": ("", ""),
     "fiba_sum_sub": ("{date}  ·  {n}/{t} nokta  ·  iki tur  ·  değerler ölçüldüğü gibidir", "{date}  ·  {n}/{t} points  ·  two rounds  ·  values as measured"),
     "ppa_t": ("PPA - Ana oyun alanı (19 x 32 m)", "PPA - Principal playing area (19 x 32 m)"),
     "tpa_t": ("TPA - Toplam oyun alanı (22 x 35 m)", "TPA - Total playing area (22 x 35 m)"),
@@ -165,6 +182,7 @@ I = {
     "ppa_n": ("{z}  ·  {n} nokta", "{z}  ·  {n} points"),
     "fiba_grid_sub": ("Grid No 1 = sol üst köşe  ·  satırlar soldan sağa, sonra sağdan sola (yılan düzeni)  ·  kesikli çerçeve = PPA",
                       "Grid No 1 = top-left corner  ·  rows left to right, then right to left (snake)  ·  dashed frame = PPA"),
+    "fiba_grid_cap_v2": ("Kesikli çizgi = PPA (32 x 19 m)  ·  en dış alan = TPA (35 x 22 m)", "Dashed line = PPA (32 x 19 m)  ·  outer area = TPA (35 x 22 m)"),
     "fiba_grid_cap": ("TPA 35 x 22 m  ·  kesikli = PPA 32 x 19 m  ·  saha 28 x 15 m", "TPA 35 x 22 m  ·  dashed = PPA 32 x 19 m  ·  court 28 x 15 m"),
     "site": ("Tesis / proje adı", "Site / project name"),
     "chip_free": ("SERBEST ÖLÇÜM", "FREE MEASUREMENT"),
@@ -375,7 +393,7 @@ def kpi(p, x, y, w, h, label, val, req=None, ok=None):
     if req: p.txt(x, y + h - 6, w, 4, req, "", 6, ((OK_TX if ok else BAD_TX) if ok is not None else GRAY), "C")
 
 
-def heatmap(p, g, R, C, x0, y0, cw, ch, gridno, ppa=None, fs=7.5):
+def heatmap(p, g, R, C, x0, y0, cw, ch, gridno, ppa=None, fs=7.5, marks=None):
     """g: {(r,c): deger|None}. Uygulamadaki gibi: yatay=r (sol=0), dikey=c (ust=0).
     En dusuk 3 / en yuksek 3 HUCRE (uygulamadaki gibi siralama ile) mavi/kirmizi kose isareti alir."""
     idx = sorted([(v, c, r) for (r, c), v in g.items() if v is not None])
@@ -393,6 +411,10 @@ def heatmap(p, g, R, C, x0, y0, cw, ch, gridno, ppa=None, fs=7.5):
             p.txt(x + .9, y + .6, cw, 2.6, str(gridno.get((r, c), "")), "", 4.6, (255, 255, 255) if dark else (110, 110, 110))
             if (r, c) in low or (r, c) in high:
                 p.set_fill_color(*((59, 130, 220) if (r, c) in low else (214, 60, 55))); p.rect(x + cw - 3.2, y + .6, 2.4, 2.4, "F")
+    if marks:
+        p.set_draw_color(*BAD_TX); p.set_line_width(.5)
+        for (r, c) in marks:
+            p.rect(x0 + r * cw + .15, y0 + c * ch + .15, cw - .3, ch - .3)
     if ppa:
         r1, r2, c1, c2 = ppa; p.set_draw_color(*BRAND); p.set_line_width(.5); p.set_dash_pattern(1.2, .8)
         p.rect(x0 + r1 * cw, y0 + c1 * ch, (r2 - r1 + 1) * cw, (c2 - c1 + 1) * ch); p.set_dash_pattern()
@@ -429,7 +451,7 @@ def clean_photos(data):
     """data['photos'] icinden yalnizca gercekten acilabilen fotograflari dondurur.
     Pillow yoksa veya dosya bozuksa o foto sessizce atlanir (rapor yine uretilir)."""
     ph = (data or {}).get("photos") or {}
-    out = {"cover": None, "face": [], "shadow": [], "final": [],
+    out = {"cover": None, "lum": None, "face": [], "shadow": [], "final": [],
            "face_rating": ph.get("face_rating") or "", "face_note": (ph.get("face_note") or "").strip(),
            "shadow_rating": ph.get("shadow_rating") or "", "shadow_note": (ph.get("shadow_note") or "").strip()}
     if not _pil():
@@ -444,8 +466,14 @@ def clean_photos(data):
         except Exception:
             return False
     if ok(ph.get("cover")): out["cover"] = ph["cover"]
-    for k in ("face", "shadow", "final"):
+    out["lum"] = ph.get("lum") if ok(ph.get("lum")) else None
+    for k in ("face", "shadow"):
         out[k] = [x for x in (ph.get(k) or []) if ok(x)]
+    cats = ph.get("final_cat") or []
+    out["final"] = []; out["final_cat"] = []
+    for i, x in enumerate(ph.get("final") or []):
+        if ok(x):
+            out["final"].append(x); out["final_cat"].append(cats[i] if i < len(cats) else "")
     return out
 
 
@@ -606,7 +634,12 @@ def obs_page(p, t, org, kind, ph):
             p.f("", 7.5, INK); p.set_xy(LX + 6, yy); p.multi_cell(CW - 12, 4, "\n".join(body)); yy += len(body) * 4 + 2
         if nl:
             p.f("", 7.5, GRAY); p.set_xy(LX + 6, yy); p.multi_cell(CW - 12, 4, "\n".join(nl)); yy += len(nl) * 4
-        p.txt(LX + 6, ey + eh - 5, CW - 12, 4, t("ph_obs_note"), "", 6, GRAY)
+
+
+def _cap(t, ph, i):
+    cats = ph.get("final_cat") or []
+    c = cats[i] if i < len(cats) else ""
+    return t("cat_" + c) if c in ("lum", "label", "view", "device") else f"{t('ph_photo')} {i + 1}"
 
 
 def final_photo_pages(p, t, ph):
@@ -614,7 +647,7 @@ def final_photo_pages(p, t, ph):
     fotograflar yan yana ikili; sayfa basina en fazla 2 sira. Cerceve fotografa gore olculur."""
     photos = ph["final"]
     if not photos: return
-    items = [(pp, _aspect(pp)) for pp in photos]; n = len(items); rows = []; i = 0
+    items = [(pp, _aspect(pp), k) for k, pp in enumerate(photos)]; n = len(items); rows = []; i = 0
     while i < n:
         if items[i][1] > 1.15: rows.append([items[i]]); i += 1
         elif i + 1 < n and items[i + 1][1] <= 1.15: rows.append([items[i], items[i + 1]]); i += 2
@@ -625,13 +658,13 @@ def final_photo_pages(p, t, ph):
         p.newpage(t("ph_final_title"), t("ph_final_sub")); y = 46
         for row in page_rows:
             if len(row) == 1 and row[0][1] > 1.15:
-                pp, asp = row[0]; h = maxh; w = min(CW, (h - 10) * asp + 4)
-                num += 1; photo_cell(p, pp, LX + (CW - w) / 2, y, w, h, caption=f"{t('ph_photo')} {num}")
+                pp, asp, k0 = row[0]; h = maxh; w = min(CW, (h - 10) * asp + 4)
+                photo_cell(p, pp, LX + (CW - w) / 2, y, w, h, caption=_cap(t, ph, k0))
             else:
-                h = max(62, min(maxh, max(_need_h(pp, 87) for pp, _ in row)))
+                h = max(62, min(maxh, max(_need_h(pp, 87) for pp, _, _k in row)))
                 x0 = LX if len(row) == 2 else LX + (CW - 87) / 2
-                for k, (pp, asp) in enumerate(row):
-                    num += 1; photo_cell(p, pp, x0 + k * 91, y, 87, h, caption=f"{t('ph_photo')} {num}")
+                for k, (pp, asp, k0) in enumerate(row):
+                    photo_cell(p, pp, x0 + k * 91, y, 87, h, caption=_cap(t, ph, k0))
             y += h + 6
 
 
@@ -650,18 +683,19 @@ def cover_page(p, t, name, kind_title, chip, date, loc, by, cover_photo=None):
     p.txt(LX, 92, 170, 5, kind_title, "M", 8.5, GRAY)
     p.set_xy(LX, 99); p.f("B", 26); p.multi_cell(170, 11, name or "-")
     ytag = max(p.get_y() + 3, 124)
-    w = len(chip) * 2.6 + 12; p.rr(LX, ytag, w, 8.5, 4.25, YEL); p.txt(LX, ytag, w, 8.5, chip, "B", 8.5, INK, "C")
+    if chip:
+        w = len(chip) * 2.6 + 12; p.rr(LX, ytag, w, 8.5, 4.25, YEL); p.txt(LX, ytag, w, 8.5, chip, "B", 8.5, INK, "C")
     # kapak fotografi (galeriden secilen); secilmediyse bos birakilir
     if cover_photo:
-        py = ytag + 8.5 + 9; ph_ = min(104, 238 - py)
+        py = ytag + (8.5 + 9 if chip else 2); ph_ = min(104, 238 - py)
         if ph_ >= 50: photo_cell(p, cover_photo, LX, py, CW, ph_, cover=True)
     for i, (a, b) in enumerate(((t("date"), date), (t("location"), loc), (t("measured_by"), by))):
         x = LX + i * 60; p.txt(x, 246, 55, 4, a, "M", 6.5, GRAY); p.txt(x, 251, 58, 6, b or "-", "M", 10)
     p.txt(LX, 268, CW, 4, "sahgroup.net  ·  " + datetime.now().strftime("%d.%m.%Y %H:%M"), "", 7, GRAY)
 
 
-def cover_sheet(p, t, proj, fi, std_name, grid_txt, fiba=False, areas_txt="", club=False, free=False, head_keys=None):
-    p.newpage(t("cs_title"), t("cs_sub"))
+def cover_sheet(p, t, proj, fi, std_name, grid_txt, fiba=False, areas_txt="", club=False, free=False, head_keys=None, v2=False, photos=None):
+    p.newpage(t("cs_title_v2" if v2 else "cs_title"), t("cs_sub"))
     g = [(t("site") if free else (t("venue") if fiba else t("stadium")), proj.get("name"))]
     if club: g.append((t("club"), fi.get("club_name")))
     g += [(t("city"), proj.get("location")), (t("insp_date"), proj.get("date")), (t("insp_time"), fi.get("inspection_time"))]
@@ -670,9 +704,11 @@ def cover_sheet(p, t, proj, fi, std_name, grid_txt, fiba=False, areas_txt="", cl
         wv, lv = fi.get("pitch_width"), fi.get("pitch_length")
         g.append((t("area") if free else t("pitch"), f"{lv} x {wv} m" if (wv and lv) else ""))
     g.append((t("weather"), fi.get("weather")))
+    if v2: g = [(a, b) for a, b in g if b not in (None, "", "-")]   # bos alanlar gizlenir
     y1 = kv_card(p, LX, 46, 87, t("general"), g)
     ins = [(t("org"), fi.get("org_name")), (t("addr"), fi.get("org_address")), (t("phone"), fi.get("org_phone_email")),
            (t("insp_by"), fi.get("inspector_name")), (t("signature"), ""), (t("std"), std_name)]
+    if v2: ins = [(a, b) for a, b in ins if b not in (None, "", "-")]
     y2 = kv_card(p, LX + 91, 46, 87, t("inspection"), ins)
     y = max(y1, y2) + 6
     p.txt(LX, y, 100, 5, t("equipment"), "B", 9); y += 7
@@ -680,17 +716,29 @@ def cover_sheet(p, t, proj, fi, std_name, grid_txt, fiba=False, areas_txt="", cl
     rows = [(t("meter"), fi.get("meter_model") or "-", fi.get("meter_serial") or "-", cal or "-")]
     for i, k in enumerate(["probe_serial_eh", "probe_serial_ev0", "probe_serial_ev90", "probe_serial_ev180", "probe_serial_ev270"]):
         if head_keys is not None and ["Eh", "Ev0", "Ev90", "Ev180", "Ev270"][i] not in head_keys: continue
-        rows.append((t("head", n=i) + ("  (Eh)" if i == 0 else f"  (Ev {[0, 90, 180, 270][i - 1]}°)"), fi.get("meter_model") or "-", fi.get(k) or "-", "-"))
+        rows.append((t("head", n=i) + ("  (Eh)" if i == 0 else f"  (Ev {[0, 90, 180, 270][i - 1]}°)"), fi.get("meter_model") or "-", fi.get(k) or "-", "" if v2 else "-"))
     rows.append((t("colour_meter"), fi.get("colour_meter") or "-", fi.get("colour_meter_serial") or "-", fi.get("colour_meter_cal_date") or "-"))
     y = table(p, LX, y, [62, 52, 32, 32], [t("item"), t("model"), t("serial"), t("cal")], rows, 6.4)
     if not free: p.txt(LX, y + 1, CW, 4, t("cal_note"), "", 6.5, GRAY)
     y += 9
     p.txt(LX, y, 100, 5, t("grid"), "B", 9); p.txt(LX + 30, y, 150, 5, grid_txt, "", 7.5, GRAY); y += 8
-    if not fiba:
-        kv_card(p, LX, y, CW, t("luminaires"), [(t("manufacturer"), fi.get("lum1_manufacturer")), (t("lum_model"), fi.get("lum1_model"))], 7)
+    if not fiba or v2:
+        lrows = [(t("manufacturer"), fi.get("lum1_manufacturer")), (t("lum_model"), fi.get("lum1_model"))]
+        if v2:
+            for key, lab in (("lum_count", "lum_count"), ("lum_types", "lum_types"), ("structure", "structure")):
+                if fi.get(key): lrows.append((t(lab), fi.get(key)))
+        lum_ph = (photos or {}).get("lum") if v2 else None
+        if lum_ph:
+            y0_ = y; y = kv_card(p, LX, y, 112, t("luminaires"), lrows, 7)
+            hh = max(y - y0_, 52)
+            if photo_cell(p, lum_ph, LX + 116, y0_, 62, hh, caption=t("lum_photo")): y = max(y, y0_ + hh)
+        else:
+            y = kv_card(p, LX, y, CW, t("luminaires"), lrows, 7)
+    if v2 and y < 266:
+        p.f("", 6.5, GRAY); p.set_xy(LX, y + 5); p.multi_cell(CW, 3.4, t("scope_note"))
 
 
-def grid_diagram(p, t, R, C, seq, L, W, fiba=False, ppa=None, plain=False):
+def grid_diagram(p, t, R, C, seq, L, W, fiba=False, ppa=None, plain=False, v2=False):
     PW = 144; PH = PW * (W / L) if L else 93; PH = min(PH, 100); x0, y0 = 34, 62; dx, dy = PW / max(R - 1, 1), PH / max(C - 1, 1)
     p.rr(x0 - 4, y0 - 4, PW + 8, PH + 8, 3, (255, 255, 255), LINE)
     if plain:
@@ -705,9 +753,10 @@ def grid_diagram(p, t, R, C, seq, L, W, fiba=False, ppa=None, plain=False):
     else:
         p.set_fill_color(235, 235, 232); p.rect(x0, y0, PW, PH, "F"); px, py = PW / 35, PH / 22
         p.set_fill_color(247, 232, 205); p.rect(x0 + 1.5 * px, y0 + 1.5 * py, 32 * px, 19 * py, "F")
-        p.set_fill_color(236, 205, 165); p.rect(x0 + 3.5 * px, y0 + 3.5 * py, 28 * px, 15 * py, "F")
-        p.set_draw_color(255, 255, 255); p.set_line_width(.5); p.rect(x0 + 3.5 * px, y0 + 3.5 * py, 28 * px, 15 * py)
-        p.line(x0 + 17.5 * px, y0 + 3.5 * py, x0 + 17.5 * px, y0 + 18.5 * py); p.ellipse(x0 + 17.5 * px - 1.8 * px, y0 + 11 * py - 1.8 * px, 3.6 * px, 3.6 * px)
+        if not v2:
+            p.set_fill_color(236, 205, 165); p.rect(x0 + 3.5 * px, y0 + 3.5 * py, 28 * px, 15 * py, "F")
+            p.set_draw_color(255, 255, 255); p.set_line_width(.5); p.rect(x0 + 3.5 * px, y0 + 3.5 * py, 28 * px, 15 * py)
+            p.line(x0 + 17.5 * px, y0 + 3.5 * py, x0 + 17.5 * px, y0 + 18.5 * py); p.ellipse(x0 + 17.5 * px - 1.8 * px, y0 + 11 * py - 1.8 * px, 3.6 * px, 3.6 * px)
         p.set_draw_color(*BRAND); p.set_line_width(.4); p.set_dash_pattern(1.2, .8); p.rect(x0 + 1.5 * px, y0 + 1.5 * py, 32 * px, 19 * py); p.set_dash_pattern()
     pts = [(x0 + r * dx, y0 + c * dy) for (r, c) in seq]
     p.set_draw_color(130, 130, 130); p.set_line_width(.33)
@@ -745,34 +794,11 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
     L = _num(fi.get("pitch_length")) or 105.0; W = _num(fi.get("pitch_width")) or 68.0
     std_name = f"{org} {level}"; incomplete = data["measured_count"] < data["total_points"]
     plane_name = {k: t("p_" + k) for k in PLANE_KEYS}
-    cover_page(p, t, name, t("rep_title"), f"{org}  ·  {level}", proj.get("date"), proj.get("location"), proj.get("prepared_by") or fi.get("inspector_name"), ph["cover"])
-    cover_sheet(p, t, proj, fi, f"{org} - {level}", f"{R} x {C}  ·  {data['total_points']} {t('points')}", club=(org == "UEFA"))
-
-    # --- standart gereksinimleri
-    p.newpage(t("std_title"), f"{org} - {level}  ·  {t('std_sub')}")
-    y = 46; col = 0
-    for title, kind in PROBES:
-        x = LX + col * 91
-        rq = _reqs(th, title, kind)
-        if rq is None: rows = [(t("no_req"), "")]
-        else:
-            a, mn, u1, u2 = rq; rows = [(t("average"), f"> {a} lx")] + ([(t("minimum"), f"> {mn} lx")] if mn is not None else [])
-            rows += ([(t("u1"), f"> {num(u1)}")] if u1 is not None else []) + ([(t("u2"), f"> {num(u2)}")] if u2 is not None else [])
-        yy = kv_card(p, x, y, 87, plane_name[title], rows, 7); col += 1
-        if col == 2: col = 0; y = yy + 5
-        else: ymax = yy
-    if col == 1:
-        x = LX + 91
-        mr = th.get("maur_ratio")
-        rows = [(t("min_ratio"), f"> {num(mr)}"), (t("max_fail"), str(th.get("maur_max_fail")))] if mr is not None else [(t("maur_card"), val(th.get("maur", "")))]
-        yy = kv_card(p, x, y, 87, t("maur_card"), rows, 7); y = max(yy, ymax) + 5
-    rows = [(t("mcm"), val(th.get("mcm", ""))), (t("ff"), val(th.get("ff", ""))), (t("cct"), val(th.get("cct", ""))),
-            (t("ra"), f">= {th.get('ra')} Ra"), (t("rg"), val(th.get("rg", "")))]
-    y = kv_card(p, LX, y, CW, t("other_req"), rows, 6.8)
-    p.txt(LX, y + 3, CW, 8, t("other_note"), "", 6.8, GRAY)
+    cover_page(p, t, name, t("rep_title"), "", proj.get("date"), proj.get("location"), proj.get("prepared_by") or fi.get("inspector_name"), ph["cover"])
+    cover_sheet(p, t, proj, fi, f"{org} - {level}", f"{R} x {C}  ·  {data['total_points']} {t('points')}", club=(org == "UEFA"), v2=True, photos=ph)
 
     # --- sonuc ozeti
-    p.newpage(t("sum_title"), t("sum_sub", date=proj.get("date") or "-", n=data["measured_count"], t=data["total_points"]))
+    p.newpage(t("sum_title"), t("sum_sub_v2", date=proj.get("date") or "-", n=data["measured_count"], t=data["total_points"]))
     ok_all = data["all_pass"]; p.rr(LX, 46, CW, 17, 3, OK_BG if ok_all else BAD_BG)
     p.txt(LX + 6, 48.2, CW - 12, 6, f"{t('complies') if ok_all else t('not_complies')}  -  {std_name}", "B", 10.5, OK_TX if ok_all else BAD_TX)
     mtxt = t("maur_line", f=data["maur_total_fail"], m=data["maur_max_fail"]) if data["maur_ratio"] is not None else t("maur_na")
@@ -790,17 +816,17 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
             if label == no_req_lbl: items.append((t("no_req"), "-", f"{t('average')} {v}", None)); continue
             lab = {"Ortalama >": t("average"), "Minimum >": t("minimum"), "Uniformity U1": t("u1m"), "Uniformity U2": t("u2m")}.get(label, label)
             ref_s = ("> " + str(ref).replace(".", ",")) if lang == "tr" else ("> " + str(ref)); items.append((lab, ref_s, str(v).replace(".", ",") if lang == "tr" else str(v), ok))
-        m = fm[title]; items.append((t("max_ref"), "-", f"{m['max']:.0f}", None))
-        if data["maur_ratio"] is not None: items.append((t("maur_fails"), "-", str(m["maur_fails"]), None))
+        m = fm[title]; mod = (data.get("modelled") or {}).get(title)
+        if mod:
+            dev = abs(m["avg"] - mod) / mod * 100; items.append((t("model_dev"), "< 10 %", f"{num(dev, 1)} %", dev < 10))
         for lab, ref_s, ms_, ok in items:
             p.txt(LX + 4, y, 70, 4.6, lab, "", 6.8, INK); p.txt(LX + 72, y, 36, 4.6, ref_s, "", 6.8, GRAY, "C")
             p.txt(LX + 108, y, 34, 4.6, ms_, "M", 6.8, INK if ok is not False else BAD_TX, "C")
             if ok is not None: p.pill(LX + 150, y + .4, 20, 3.8, t("pass") if ok else t("fail"), ok, 5.3)
             y += 5.0
         y += 1.4
-
     # --- izgara + sira
-    p.newpage(t("grid_title"), t("grid_sub"))
+    p.newpage(t("grid_title"), "")
     x0, y0, PW, PH = grid_diagram(p, t, R, C, seq, L, W)
     p.txt(x0, y0 + PH + 16, PW, 4, t("spacing", L=f"{L:g}", a=R - 1, sa=f"{L / max(R - 1, 1):.3f}".rstrip("0").rstrip("."), W=f"{W:g}", b=C - 1, sb=f"{W / max(C - 1, 1):.3f}".rstrip("0").rstrip(".")), "", 7, GRAY, "C")
 
@@ -822,26 +848,45 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
                 for k, (v, w) in enumerate(zip([gno] + [vals.get(tk) for tk, _ in PROBES], WD)):
                     p.txt(xx, yy + .3, w, 4.2, "-" if v is None else str(v), "B" if k == 0 else "", 6.5, GRAY if k == 0 else INK, "C"); xx += w
 
-    # --- isi haritalari
+    # --- isi haritalari (sayfada 2 harita)
     crit_map = {title: {c[0]: c[3] for c in crit} for (gl, crit), (title, _) in zip(data["plane_groups"], PROBES)}
-    for title, kind in PROBES:
-        p.newpage(f"{t('map_title')}  ·  {plane_name[title]}", t("map_sub"))
-        g = {(d["r"], d["c"]): d["values"].get(title) for d in meas.values()}
-        cw = min(14.5, 168 / R); ch = min(14.5, 118 / C); x0 = (210 - R * cw) / 2; y0 = 56
-        lo, hi = heatmap(p, g, R, C, x0, y0, cw, ch, gn); dir_labels(p, x0, y0, R * cw, C * ch)
-        m = fm[title]; rq = _reqs(th, title, kind); cm = crit_map[title]
-        legend_bar(p, 70, y0 + C * ch + 12, 70, lo, hi)
-        cards = [("AVERAGE", f"{m['avg']:.0f}", (f"{t('reqk')} {rq[0]}" if rq else None), cm.get("Ortalama >")),
-                 ("MINIMUM", f"{m['min']:.0f}", (f"{t('reqk')} {rq[1]}" if rq and rq[1] is not None else None), cm.get("Minimum >")),
-                 ("MAXIMUM", f"{m['max']:.0f}", None, None),
-                 ("U1", num(m["u1"]), (f"{t('reqk')} {num(rq[2])}" if rq and rq[2] is not None else None), cm.get("Uniformity U1")),
-                 ("U2", num(m["u2"]), (f"{t('reqk')} {num(rq[3])}" if rq and rq[3] is not None else None), cm.get("Uniformity U2"))]
-        for i, (la, v, rqs, ok) in enumerate(cards): kpi(p, LX + i * 36.25, 196, 33, 22, t(la), v, rqs, ok)
+    inv_gn = {v: k for k, v in gn.items()}
+    for chunk in ([PROBES[0]], PROBES[1:3], PROBES[3:5]):
+        if not chunk: continue
+        p.newpage(t("map_titles"), t("map_sub"))
+        for bi, (title, kind) in enumerate(chunk):
+            by = 44 + bi * 114
+            p.rr(LX, by, 1.4, 5.4, .6, YEL); p.txt(LX + 4, by - .2, 120, 6, plane_name[title], "B", 9)
+            g = {(d["r"], d["c"]): d["values"].get(title) for d in meas.values()}
+            cw = min(14.5, 168 / R); ch = min(8.5 if len(chunk) > 1 else 11, (56 if len(chunk) > 1 else 78) / C); x0 = (210 - R * cw) / 2; y0 = by + 14
+            m = fm[title]; marks = set()
+            for it in (m.get("maur_fail_details") or []):
+                for gk in ("grid1", "grid2"):
+                    if it.get(gk) in inv_gn: marks.add(inv_gn[it[gk]])
+            lo, hi = heatmap(p, g, R, C, x0, y0, cw, ch, gn, marks=marks); dir_labels(p, x0, y0, R * cw, C * ch)
+            ly = y0 + C * ch + 11
+            legend_bar(p, 70, ly, 70, lo, hi)
+            if marks: p.txt(LX, ly - .5, 52, 4, t("map_marks"), "", 5.8, BAD_TX)
+            rq = _reqs(th, title, kind); cm = crit_map[title]
+            cards = [("AVERAGE", f"{m['avg']:.0f}", (f"{t('reqk')} {rq[0]}" if rq else None), cm.get("Ortalama >")),
+                     ("MINIMUM", f"{m['min']:.0f}", (f"{t('reqk')} {rq[1]}" if rq and rq[1] is not None else None), cm.get("Minimum >")),
+                     ("MAXIMUM", f"{m['max']:.0f}", None, None),
+                     ("U1", num(m["u1"]), (f"{t('reqk')} {num(rq[2])}" if rq and rq[2] is not None else None), cm.get("Uniformity U1")),
+                     ("U2", num(m["u2"]), (f"{t('reqk')} {num(rq[3])}" if rq and rq[3] is not None else None), cm.get("Uniformity U2"))]
+            for i, (la, v, rqs, ok) in enumerate(cards): kpi(p, LX + i * 36.25, ly + 7, 33, 20, t(la), v, rqs, ok)
 
-    # --- MAUR
-    p.newpage(t("maur_title"), t("maur_sub"))
+    # --- MAUR + ek veri (tek sayfa)
+    p.newpage(t("maur_add_title"), t("maur_add_sub")); y = 46
+    ne = t("not_entered")
+    rows = [(t("avg_flicker"), val(th.get("ff", "")), fi.get("flicker_avg") or ne), (t("max_flicker"), val(th.get("ff", "")), fi.get("flicker_max") or ne),
+            (t("cct"), th.get("cct", ""), fi.get("colour_temp_tc") or ne), (t("ra"), f">= {th.get('ra')} Ra", fi.get("colour_rendering_ra") or ne),
+            (t("rg"), th.get("rg", ""), fi.get("glare_rating_rg") or ne)]
+    p.txt(LX, y, 120, 5, t("add_title"), "B", 9); y += 7
+    y = table(p, LX, y, [74, 52, 52], [t("param"), t("req"), t("meas")], rows, 7)
+    y += 9
+    p.txt(LX, y, 120, 5, t("maur_title"), "B", 9); y += 7
     if data["maur_ratio"] is None:
-        p.rr(LX, 46, CW, 14, 3, CARD); p.txt(LX + 6, 50, CW - 12, 6, t("maur_na"), "M", 9, GRAY)
+        p.rr(LX, y, CW, 14, 3, CARD); p.txt(LX + 6, y + 4, CW - 12, 6, t("maur_na"), "M", 9, GRAY)
     else:
         rows = []
         for title, _ in PROBES:
@@ -852,9 +897,9 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
                     n = (r + dr, c + dc)
                     if n in g and max(v, g[n]) > 0: ratios.append(min(v, g[n]) / max(v, g[n]))
             rows.append((plane_name[title], num(min(ratios)) if ratios else "-", str(fm[title]["maur_fails"]), f"> {num(data['maur_ratio'])}"))
-        y = table(p, LX, 46, [70, 36, 36, 36], [t("plane"), t("lowest"), t("failures"), t("limit")], rows, 7, ["L", "C", "C", "C"])
-        ok = data["maur_ok"]; p.rr(LX, y + 8, CW, 14, 3, OK_BG if ok else BAD_BG)
-        p.txt(LX + 6, y + 11, CW - 12, 8, t("total_f", f=data["maur_total_fail"], m=data["maur_max_fail"]), "B", 10, OK_TX if ok else BAD_TX); y += 28
+        y = table(p, LX, y, [70, 36, 36, 36], [t("plane"), t("lowest"), t("failures"), t("limit")], rows, 7, ["L", "C", "C", "C"])
+        ok = data["maur_ok"]; p.rr(LX, y + 6, CW, 12, 3, OK_BG if ok else BAD_BG)
+        p.txt(LX + 6, y + 8.5, CW - 12, 7, t("total_f", f=data["maur_total_fail"], m=data["maur_max_fail"]), "B", 9.5, OK_TX if ok else BAD_TX); y += 24
         any_d = any(fm[tk].get("maur_fail_details") for tk, _ in PROBES)
         if not any_d: p.txt(LX, y, CW, 5, t("no_pairs"), "", 7.5, OK_TX)
         else:
@@ -863,18 +908,10 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
                 if not det: continue
                 if y > 235: p.newpage(t("maur_title"), t("maur_sub")); y = 46
                 p.txt(LX, y, CW, 5, f"{plane_name[title]}  -  {len(det)} {t('pairs')}", "B", 8); y += 6
-                rows = [(f"{item['grid1']}  ↔  {item['grid2']}".replace("↔", "<->"), str(item["v1"]), str(item["v2"]), num(item["ratio"])) for item in det]
+                rows = [(f"{item['grid1']}  <->  {item['grid2']}", str(item["v1"]), str(item["v2"]), num(item["ratio"])) for item in det]
                 for k in range(0, len(rows), 30):
                     if y > 245: p.newpage(t("maur_title"), t("maur_sub")); y = 46
                     y = table(p, LX, y, [60, 38, 38, 38], [t("pair"), t("v1"), t("v2"), t("ratio")], rows[k:k + 30], 5.6, ["C", "C", "C", "C"]) + 6
-
-    # --- ek veri
-    p.newpage(t("add_title"), t("add_sub"))
-    ne = t("not_entered")
-    rows = [(t("avg_flicker"), val(th.get("ff", "")), fi.get("flicker_avg") or ne), (t("max_flicker"), val(th.get("ff", "")), fi.get("flicker_max") or ne),
-            (t("cct"), th.get("cct", ""), fi.get("colour_temp_tc") or ne), (t("ra"), f">= {th.get('ra')} Ra", fi.get("colour_rendering_ra") or ne),
-            (t("rg"), th.get("rg", ""), fi.get("glare_rating_rg") or ne)]
-    table(p, LX, 46, [74, 52, 52], [t("param"), t("req"), t("meas")], rows, 8)
     obs_page(p, t, org, "face", ph); obs_page(p, t, org, "shadow", ph); final_photo_pages(p, t, ph)
     notes_page(p, t, fi.get("inspector_name") or "")
     p.output(out_path)
@@ -882,21 +919,22 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
 
 
 # ===================================================================== FIBA
-def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path):
+def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
     t, num, val = make_translator(lang); ph = clean_photos(data)
     proj, fi = data["project_info"], data["fifa_info"]; R, C = data["rows_count"], data["cols_count"]; seq = data["raw_sequence"]; meas = data["raw_measurements"]
     name = proj.get("name") or "-"; p = Rep(name, assets_dir, t); gn = {rc: i + 1 for i, rc in enumerate(seq)}
     P, T = fiba_standards["PPA"], fiba_standards["TPA"]; margin = data["ppa_margin"]; ok_all = data["all_pass"]
-    cover_page(p, t, name, t("rep_title_bb"), "FIBA  ·  PPA / TPA", proj.get("date"), proj.get("location"), proj.get("prepared_by") or fi.get("inspector_name"), ph["cover"])
-    cover_sheet(p, t, proj, fi, t("fiba_std"), f"{R} x {C}  ·  {data['total_points']} {t('points')}  ·  {t('round1')}  ·  {t('round2')}", fiba=True, areas_txt="TPA 22 x 35 m  /  PPA 19 x 32 m")
+    cover_page(p, t, name, t("rep_title_bb"), "" if v2 else "FIBA  ·  PPA / TPA", proj.get("date"), proj.get("location"), proj.get("prepared_by") or fi.get("inspector_name"), ph["cover"])
+    cover_sheet(p, t, proj, fi, t("fiba_std"), f"{R} x {C}  ·  {data['total_points']} {t('points')}" + ("" if v2 else f"  ·  {t('round1')}  ·  {t('round2')}"), fiba=True, areas_txt="TPA 22 x 35 m  /  PPA 19 x 32 m", v2=v2, photos=ph)
 
-    p.newpage(t("std_title"), t("fiba_std") + "  ·  " + t("fiba_std_sub"))
+    if not v2: p.newpage(t("std_title"), t("fiba_std") + "  ·  " + t("fiba_std_sub"))
     rows = [(t("ec_avg"), f"> {P['ec_avg']}", f"> {T['ec_avg']}"), (t("ec_u"), f"{num(P['ec_u1'], 1)} / {num(P['ec_u2'], 1)}", f"{num(T['ec_u1'], 1)} / {num(T['ec_u2'], 1)}"),
             (t("ev_avg"), f"> {P['ev_avg']}", f"> {T['ev_avg']}"), (t("ev_u"), f"{num(P['ev_u1'], 1)} / {num(P['ev_u2'], 1)}", f"{num(T['ev_u1'], 1)} / {num(T['ev_u2'], 1)}"),
             (t("ev_ratio"), f">= {num(P['ev_dir_ratio'], 1)}", f">= {num(T['ev_dir_ratio'], 1)}"), (t("eh_avg"), f"{P['eh_avg_min']} - {P['eh_avg_max']}", f"{T['eh_avg_min']} - {T['eh_avg_max']}"),
             (t("eh_u"), f"{num(P['eh_u1'], 1)} / {num(P['eh_u2'], 1)}", f"{num(T['eh_u1'], 1)} / {num(T['eh_u2'], 1)}")]
-    y = table(p, LX, 46, [78, 50, 50], [t("param"), "PPA", "TPA"], rows, 8, ["L", "C", "C"])
-    p.rr(LX, y + 8, CW, 20, 3, CARD); p.set_xy(LX + 5, y + 10.5); p.f("", 7, GRAY); p.multi_cell(CW - 10, 4.2, t("fiba_note"))
+    if not v2:
+        y = table(p, LX, 46, [78, 50, 50], [t("param"), "PPA", "TPA"], rows, 8, ["L", "C", "C"])
+        p.rr(LX, y + 8, CW, 20, 3, CARD); p.set_xy(LX + 5, y + 10.5); p.f("", 7, GRAY); p.multi_cell(CW - 10, 4.2, t("fiba_note"))
 
     def pill_row(y, label, req, meas_s, ok):
         p.txt(LX + 4, y, 74, 4.6, label, "", 6.8); p.txt(LX + 78, y, 34, 4.6, req, "", 6.8, GRAY, "C")
@@ -904,7 +942,7 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path):
 
     for zone_name, th, ztitle in (("PPA", P, t("ppa_t")), ("TPA", T, t("tpa_t"))):
         zone = data["zones"].get(zone_name)
-        p.newpage(f"{t('sum_title')}  ·  {zone_name}", t("fiba_sum_sub", date=proj.get("date") or "-", n=data["measured_count"], t=data["total_points"]))
+        p.newpage(f"{t('sum_title')}  ·  {zone_name}", t("fiba_sum_sub_v2" if v2 else "fiba_sum_sub", date=proj.get("date") or "-", n=data["measured_count"], t=data["total_points"]))
         if zone is None:
             p.rr(LX, 46, CW, 14, 3, CARD); p.txt(LX + 6, 50, CW - 12, 6, "-", "M", 9, GRAY); continue
         zok = zone["zone_ok"]; p.rr(LX, 46, CW, 17, 3, OK_BG if zok else BAD_BG)
@@ -938,9 +976,9 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path):
             pill_row(y, t("ehu1"), f">= {num(th['eh_u1'])}", num(eh["u1"]), eh["u1"] >= th["eh_u1"]); y += 5.0
             pill_row(y, t("ehu2"), f">= {num(th['eh_u2'])}", num(eh["u2"]), eh["u2"] >= th["eh_u2"])
 
-    p.newpage(t("grid_title"), t("fiba_grid_sub"))
-    x0, y0, PW, PH = grid_diagram(p, t, R, C, seq, 35, 22, fiba=True)
-    p.txt(x0, y0 + PH + 16, PW, 4, t("fiba_grid_cap"), "", 7, GRAY, "C")
+    p.newpage(t("grid_title"), t("fiba_grid_sub_v2") if v2 else t("fiba_grid_sub"))
+    x0, y0, PW, PH = grid_diagram(p, t, R, C, seq, 35, 22, fiba=True, v2=v2)
+    p.txt(x0, y0 + PH + 16, PW, 4, t("fiba_grid_cap_v2" if v2 else "fiba_grid_cap"), "", 7, GRAY, "C")
 
     # --- ham veri (EC ve Eh dahil)
     rows_all = [(i + 1, meas[i]["values"]) for i in range(len(seq)) if i in meas]
@@ -956,18 +994,26 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path):
                 p.txt(xx, yy + .3, w, 4.2, "-" if v is None else str(v), "B" if k == 0 else "", 6.5, GRAY if k == 0 else INK, "C"); xx += w
 
     in_ppa = lambda r, c: margin <= r < R - margin and margin <= c < C - margin
-    for key in ["EC", "Eh", "Ev0", "Ev90", "Ev180", "Ev270"]:
-        p.newpage(f"{t('map_title')}  ·  {t('p_' + key)}", t("map_sub_fiba"))
+    chunks = [[k] for k in ("EC", "Eh")] + [["Ev0", "Ev90"], ["Ev180", "Ev270"]] if v2 else [[k] for k in ("EC", "Eh", "Ev0", "Ev90", "Ev180", "Ev270")]
+    for chunk in chunks:
+      if v2: p.newpage(t("map_titles"), t("map_sub_fiba"))
+      for bi, key in enumerate(chunk):
+        if not v2: p.newpage(f"{t('map_title')}  ·  {t('p_' + key)}", t("map_sub_fiba"))
         g = {(d["r"], d["c"]): d["values"].get(key) for d in meas.values()}
-        cw = min(168 / R, 118 / C); x0 = (210 - R * cw) / 2; y0 = 56
-        heatmap(p, g, R, C, x0, y0, cw, cw, gn, (margin, R - margin - 1, margin, C - margin - 1), 6.4); dir_labels(p, x0, y0, R * cw, C * cw)
-        yk = y0 + C * cw + 12
+        if v2:
+            by = 44 + bi * 117; dual = len(chunk) > 1
+            p.rr(LX, by, 1.4, 5.4, .6, YEL); p.txt(LX + 4, by - .2, 120, 6, t("p_" + key), "B", 9)
+            cw = min(168 / R, 14); chh = min((60 if dual else 92) / C, cw * .66); x0 = (210 - R * cw) / 2; y0 = by + 12
+        else:
+            cw = min(168 / R, 118 / C); x0 = (210 - R * cw) / 2; y0 = 56; chh = cw
+        heatmap(p, g, R, C, x0, y0, cw, chh, gn, (margin, R - margin - 1, margin, C - margin - 1), 6.4); dir_labels(p, x0, y0, R * cw, C * chh)
+        yk = y0 + C * chh + (9 if v2 else 12); kh = 15 if v2 else 18; kstep = 17 if v2 else 22
         for zi, (zone, sel) in enumerate((("PPA", lambda r, c: in_ppa(r, c)), ("TPA", lambda r, c: True))):
-            vals = [v for (r, c), v in g.items() if v is not None and sel(r, c)]; yy = yk + zi * 22; p.txt(LX, yy + 6, 14, 5, zone, "B", 8, BRAND)
+            vals = [v for (r, c), v in g.items() if v is not None and sel(r, c)]; yy = yk + zi * kstep; p.txt(LX, yy + (5 if v2 else 6), 14, 5, zone, "B", 8, BRAND)
             if not vals:
                 p.txt(LX + 15, yy + 6, 100, 5, "-", "", 8, GRAY); continue
             a, mn, mx, u1, u2 = _stats(vals)
-            for i, (la, v) in enumerate((("AVERAGE", f"{a:.0f}"), ("MINIMUM", f"{mn}"), ("MAXIMUM", f"{mx}"), ("U1", num(u1)), ("U2", num(u2)))): kpi(p, LX + 15 + i * 32.6, yy, 30, 18, t(la), v)
+            for i, (la, v) in enumerate((("AVERAGE", f"{a:.0f}"), ("MINIMUM", f"{mn}"), ("MAXIMUM", f"{mx}"), ("U1", num(u1)), ("U2", num(u2)))): kpi(p, LX + 15 + i * 32.6, yy, 30, kh, t(la), v)
     final_photo_pages(p, t, ph)
     notes_page(p, t, fi.get("inspector_name") or "")
     p.output(out_path)

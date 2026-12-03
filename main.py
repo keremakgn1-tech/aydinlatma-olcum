@@ -318,10 +318,14 @@ INSPECTOR_NAME = "Kerem AKGÜN"
 # Rapor fotograflari (kapak / yuz modelleme / golgeler / tamamlanmis kurulum)
 # ----------------------------------------------------------------------------
 PHOTO_LIMITS = {"face": 2, "shadow": 2, "final": 16}
+# Kurulum fotograflarinin raporda gorunecek basligi (PDF'deki cat_* metinleriyle ayni anahtarlar)
+PHOTO_CATS = ("lum", "label", "view", "device")
+PHOTO_CAT_NAMES = {"": "Kategori yok", "lum": "Armatur", "label": "Armatur etiketi",
+                   "view": "Saha gorunumu", "device": "Olcum cihazi"}
 
 
 def new_report_photos():
-    return {"cover": "", "face": [], "shadow": [], "final": [],
+    return {"cover": "", "lum": "", "face": [], "shadow": [], "final": [], "final_cat": [],
             "face_rating": "", "face_note": "", "shadow_rating": "", "shadow_note": ""}
 
 
@@ -331,10 +335,21 @@ def sanitize_report_photos(raw):
     if not isinstance(raw, dict):
         return out
     try:
-        if raw.get("cover") and os.path.exists(raw["cover"]):
-            out["cover"] = raw["cover"]
+        for one in ("cover", "lum"):
+            if raw.get(one) and isinstance(raw[one], str) and os.path.exists(raw[one]):
+                out[one] = raw[one]
         for k, lim in PHOTO_LIMITS.items():
-            out[k] = [p for p in (raw.get(k) or []) if isinstance(p, str) and os.path.exists(p)][:lim]
+            if k == "final":
+                cats = raw.get("final_cat") or []
+                fin, fcat = [], []
+                for i, p in enumerate(raw.get("final") or []):
+                    if isinstance(p, str) and os.path.exists(p) and len(fin) < lim:
+                        fin.append(p)
+                        c = cats[i] if i < len(cats) else ""
+                        fcat.append(c if c in PHOTO_CATS else "")
+                out["final"], out["final_cat"] = fin, fcat
+            else:
+                out[k] = [p for p in (raw.get(k) or []) if isinstance(p, str) and os.path.exists(p)][:lim]
         for k in ("face_rating", "shadow_rating"):
             out[k] = raw.get(k) if raw.get(k) in ("good", "fair", "poor") else ""
         for k in ("face_note", "shadow_note"):
@@ -346,7 +361,7 @@ def sanitize_report_photos(raw):
 
 def delete_report_photo_files(rp):
     try:
-        paths = [rp.get("cover")] + list(rp.get("face", [])) + list(rp.get("shadow", [])) + list(rp.get("final", []))
+        paths = [rp.get("cover"), rp.get("lum")] + list(rp.get("face", [])) + list(rp.get("shadow", [])) + list(rp.get("final", []))
         for p in paths:
             if p and os.path.exists(p):
                 try:
@@ -433,6 +448,24 @@ class TappableCard(Card):
                 self.on_tap()
             return True
         return super().on_touch_down(touch)
+
+
+def set_scroll(sv, x=None, y=None):
+    """ScrollView konumunu PROGRAMATIK degistirir ve kaydirma efektini eslestirir.
+
+    Kivy 2.3'te `scroll_y = ...` atamasi efektin ic degerini (effect_y.value)
+    GUNCELLEMEZ. Efekt eski konumda kalir; kullanici ekrana dokunup surukleyince
+    gorunum bu ESKI konuma (cogu zaman en alta) geri atlar - "yukari kaydiriyorum
+    ama otomatik en asagi gidiyor" hatasinin sebebi. Atamadan sonra efekt
+    sinirlari yeniden hesaplanarak ikisi senkron tutulur."""
+    if x is not None:
+        sv.scroll_x = x
+    if y is not None:
+        sv.scroll_y = y
+    try:
+        sv._update_effect_bounds()
+    except Exception:
+        pass
 
 
 class ThemedTextInput(TextInput):
@@ -836,6 +869,8 @@ class MeasureScreen(Screen):
                               "date": datetime.now().strftime("%d.%m.%Y"), "prepared_by": ""}
         self.fifa_info = {
             "lum1_manufacturer": "", "lum1_model": "",
+            "lum_count": "", "lum_types": "", "structure": "",
+            "modelled_Eh": "", "modelled_Ev0": "", "modelled_Ev90": "", "modelled_Ev180": "", "modelled_Ev270": "",
             "cal_date": "",
             "colour_meter": "", "colour_meter_serial": "", "colour_meter_cal_date": "",
             "pitch_width": "", "pitch_length": "",
@@ -2261,7 +2296,7 @@ class StandardsScreen(Screen):
         # sekmeye her girildiginde aktif standardi tekrar yansit
         ms = self.measure_screen
         self.active_label.text = f"{ms.org} · {ms.level}" if ms.level else ms.org
-        Clock.schedule_once(lambda dt: setattr(self.level_scroll, "scroll_y", 1), 0)
+        Clock.schedule_once(lambda dt: set_scroll(self.level_scroll, y=1), 0)
 
 
 def compute_maur_failures(by_pos, threshold):
@@ -2575,7 +2610,7 @@ class ControlScreen(Screen):
             self.current_dataset = "Eh"
         self._update_button_colors()
         self._build_heatmap()
-        Clock.schedule_once(lambda dt: setattr(self.page_scroll, "scroll_y", 1), 0)
+        Clock.schedule_once(lambda dt: set_scroll(self.page_scroll, y=1), 0)
 
     def on_leave(self, *a):
         if getattr(self, "_active_cell", None):
@@ -2826,8 +2861,8 @@ class ControlScreen(Screen):
             scrollable_h = max(display_h - vp_h, 0.001)
             target_x_px = center_frac_x * display_w
             target_y_px = center_frac_y * display_h
-            scroll.scroll_x = max(0.0, min(1.0, (target_x_px - vp_w / 2) / scrollable_w))
-            scroll.scroll_y = max(0.0, min(1.0, (target_y_px - vp_h / 2) / scrollable_h))
+            set_scroll(scroll, x=max(0.0, min(1.0, (target_x_px - vp_w / 2) / scrollable_w)),
+                       y=max(0.0, min(1.0, (target_y_px - vp_h / 2) / scrollable_h)))
         Clock.schedule_once(_restore_scroll, 0)
 
         # --- Yon etiketleri (UEFA/FIFA yon tanimlamasi: Grid No 1 sol-ustte,
@@ -3040,7 +3075,7 @@ class ReportScreen(Screen):
         self.content_area = BoxLayout(orientation="vertical", spacing=dp(10), size_hint_y=None)
         self.content_area.bind(minimum_height=self.content_area.setter("height"))
 
-        self.scroll = ScrollView(size_hint=(1, 1))
+        self.scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False, do_scroll_y=True, bar_width=dp(6))
         self.scroll.add_widget(self.content_area)
         self.root_box.add_widget(self.scroll)
 
@@ -3056,7 +3091,7 @@ class ReportScreen(Screen):
         # yeni icerik onunla KALMASIN - her girişte EN USTTEN baslasin.
         # Icerigin yuksekligi bu FRAME'de henuz kesinlesmemis olabilecegi
         # icin bir sonraki frame'e erteleniyor.
-        Clock.schedule_once(lambda dt: setattr(self.scroll, "scroll_y", 1), 0)
+        Clock.schedule_once(lambda dt: set_scroll(self.scroll, y=1), 0)
 
     def _show_message_popup(self, title, message):
         # Uzun dosya yollari gibi BOSLUKSUZ metinler Kivy'nin kelime-bazli satir
@@ -3258,6 +3293,16 @@ class ReportScreen(Screen):
         section("LUMINAIRE")
         field("Uretici", "lum1_manufacturer")
         field("Model", "lum1_model")
+        field("Armatur Adedi", "lum_count")
+        field("Armatur Tipleri (orn. Asimetrik / Simetrik)", "lum_types")
+        field("Montaj Duzeni (orn. Cati kenari kuleler)", "structure")
+
+        section("MODELLENEN PERFORMANS (varsa, lx) - FIFA/UEFA")
+        field("Yatay (Eh) - modellenen ortalama", "modelled_Eh")
+        field("Dikey 0 - modellenen ortalama", "modelled_Ev0")
+        field("Dikey 90 - modellenen ortalama", "modelled_Ev90")
+        field("Dikey 180 - modellenen ortalama", "modelled_Ev180")
+        field("Dikey 270 - modellenen ortalama", "modelled_Ev270")
 
         section("OLCUM CIHAZI")
         field("Cihaz", "meter_model")
@@ -3521,13 +3566,30 @@ class ReportScreen(Screen):
 
         def thumb(path, on_remove):
             fl = FloatLayout(size_hint=(None, None), size=(dp(92), dp(92)))
-            fl.add_widget(Image(source=path, allow_stretch=True, keep_ratio=True,
+            fl.add_widget(Image(source=path, allow_stretch=True, keep_ratio=True, nocache=True,
                                  size_hint=(1, 1), pos_hint={"x": 0, "y": 0}))
             rm = FlatButton(text="X", bg_color=DANGER, font_size=sp(12), bold=True,
                              size_hint=(None, None), size=(dp(26), dp(26)), pos_hint={"right": 1, "top": 1})
             rm.bind(on_release=lambda b: on_remove())
             fl.add_widget(rm)
+            rot = FlatButton(text="90", bg_color=ACCENT, font_size=sp(11), bold=True,
+                              size_hint=(None, None), size=(dp(34), dp(26)), pos_hint={"right": 1, "y": 0})
+            rot.bind(on_release=lambda b: rotate_photo(path))
+            fl.add_widget(rot)
             return fl
+
+        def rotate_photo(path):
+            """Fotografi saat yonunde 90 derece dondurur (dosyanin kendisi)."""
+            commit_notes()
+            try:
+                from PIL import Image as _PI
+                im = _PI.open(path); im.load()
+                im = im.convert("RGB").rotate(-90, expand=True)
+                im.save(path, "JPEG", quality=88)
+            except Exception:
+                self._show_message_popup("Fotograf", "Fotograf dondurulemedi.")
+                return
+            render()
 
         def thumbs_grid(paths, remover):
             g = GridLayout(cols=3, size_hint_y=None, spacing=dp(6), row_default_height=dp(92),
@@ -3548,16 +3610,19 @@ class ReportScreen(Screen):
             lim = PHOTO_LIMITS.get(key, 1)
 
             def got(paths):
-                if key == "cover":
+                if key in ("cover", "lum"):
                     if paths:
-                        old = rp["cover"]
-                        rp["cover"] = paths[0]
+                        old = rp[key]
+                        rp[key] = paths[0]
                         if old and old != paths[0] and os.path.exists(old):
                             try: os.remove(old)
                             except Exception: pass
                 else:
                     room = lim - len(rp[key])
                     rp[key] += paths[:max(room, 0)]
+                    if key == "final":
+                        rp["final_cat"] = list(rp.get("final_cat", []))[:len(rp["final"]) - len(paths[:max(room, 0)])]
+                        rp["final_cat"] += [""] * (len(rp["final"]) - len(rp["final_cat"]))
                     for extra in paths[max(room, 0):]:
                         try: os.remove(extra)
                         except Exception: pass
@@ -3570,8 +3635,13 @@ class ReportScreen(Screen):
         def remove_from(key, path):
             commit_notes()
             try:
-                if key == "cover":
-                    rp["cover"] = ""
+                if key in ("cover", "lum"):
+                    rp[key] = ""
+                elif key == "final":
+                    cats = list(rp.get("final_cat", [])) + [""] * len(rp["final"])
+                    keep = [i for i, p in enumerate(rp["final"]) if p != path]
+                    rp["final_cat"] = [cats[i] for i in keep]
+                    rp["final"] = [rp["final"][i] for i in keep]
                 else:
                     rp[key] = [p for p in rp[key] if p != path]
                 if path and os.path.exists(path):
@@ -3632,6 +3702,13 @@ class ReportScreen(Screen):
                 form.add_widget(thumbs_grid([rp["cover"]], lambda p: remove_from("cover", p)))
             form.add_widget(add_btn("Kapak Fotografi Sec" if not rp["cover"] else "Kapak Fotografini Degistir",
                                      lambda: pick_into("cover", False)))
+            if ms.org != FREE_ORG:
+                form.add_widget(label("ARMATUR FOTOGRAFI", ACCENT, 12, True))
+                form.add_widget(label("Denetim ve Ekipman Bilgileri sayfasinda armatur kartinin yaninda gorunur.", TEXT_MUTED, 11))
+                if rp.get("lum"):
+                    form.add_widget(thumbs_grid([rp["lum"]], lambda p: remove_from("lum", p)))
+                form.add_widget(add_btn("Armatur Fotografi Sec" if not rp.get("lum") else "Armatur Fotografini Degistir",
+                                         lambda: pick_into("lum", False)))
             if std:
                 obs_section("face", "OYUNCU YUZ MODELLEMESI (en fazla 2)",
                             "FIFA/UEFA raporunda ayri bir sayfa olur. Fotograf eklenmezse sayfa cikmaz.")
@@ -3644,6 +3721,21 @@ class ReportScreen(Screen):
             form.add_widget(label("Isin bitmis halinin fotograflari; sayfa basina 4 fotograf. Sayi serbest.", TEXT_MUTED, 11))
             if rp["final"]:
                 form.add_widget(thumbs_grid(rp["final"], lambda p: remove_from("final", p)))
+                form.add_widget(label("Her fotografin raporda gorunecek basligi (dokunarak degistirin):", TEXT_MUTED, 11))
+                cats = list(rp.get("final_cat", []))
+                cats += [""] * (len(rp["final"]) - len(cats))
+                rp["final_cat"] = cats[:len(rp["final"])]
+                order = [""] + list(PHOTO_CATS)
+                for i in range(len(rp["final"])):
+                    cb = FlatButton(text=f"Fotograf {i + 1}:  {PHOTO_CAT_NAMES.get(rp['final_cat'][i], 'Kategori yok')}",
+                                     bg_color=CARD_LIGHT, font_size=sp(12), size_hint_y=None, height=dp(36))
+                    def cyc(b, i=i):
+                        commit_notes()
+                        cur = rp["final_cat"][i] if rp["final_cat"][i] in order else ""
+                        rp["final_cat"][i] = order[(order.index(cur) + 1) % len(order)]
+                        ms.save_session(); render()
+                    cb.bind(on_release=cyc)
+                    form.add_widget(cb)
             n = len(rp["final"])
             if n < PHOTO_LIMITS["final"]:
                 form.add_widget(add_btn(f"Galeriden Fotograf Ekle ({n}/{PHOTO_LIMITS['final']})",
@@ -3666,7 +3758,7 @@ class ReportScreen(Screen):
 
     def _photos_btn_text(self):
         rp = self.measure_screen.report_photos
-        n = (1 if rp["cover"] else 0) + len(rp["face"]) + len(rp["shadow"]) + len(rp["final"])
+        n = (1 if rp["cover"] else 0) + (1 if rp.get("lum") else 0) + len(rp["face"]) + len(rp["shadow"]) + len(rp["final"])
         return "Rapor Fotograflari" + (f"  ({n})" if n else "")
 
     def _refresh_photos_btn(self):
@@ -4190,12 +4282,22 @@ class ReportScreen(Screen):
                 if free:
                     report_pdf.build_free_pdf(data, lang, base, fpath)
                 elif fiba:
-                    report_pdf.build_fiba_pdf(data, lang, FIBA_STANDARDS, base, fpath)
+                    report_pdf.build_fiba_pdf(data, lang, FIBA_STANDARDS, base, fpath, v2=True)
                 else:
                     report_pdf.build_match_pdf(data, lang, STANDARDS, base, fpath)
 
             data["photos"] = dict(ms.report_photos)
-            has_photos = any([ms.report_photos.get("cover"), ms.report_photos.get("face"),
+            if not fiba and not free:
+                mod = {}
+                for k_ in ("Eh", "Ev0", "Ev90", "Ev180", "Ev270"):
+                    try:
+                        v_ = float(str(ms.fifa_info.get("modelled_" + k_, "")).replace(",", ".").strip())
+                        if v_ > 0:
+                            mod[k_] = v_
+                    except Exception:
+                        pass
+                data["modelled"] = mod
+            has_photos = any([ms.report_photos.get("cover"), ms.report_photos.get("lum"), ms.report_photos.get("face"),
                               ms.report_photos.get("shadow"), ms.report_photos.get("final")])
             if has_photos and not report_pdf._pil():
                 self._show_message_popup("Fotograflar", "Bu cihazda gorsel kutuphanesi (Pillow) yok; rapor fotografsiz olusturulacak.")
@@ -4203,9 +4305,9 @@ class ReportScreen(Screen):
                 try:
                     cp = report_pdf.clean_photos(data)
                     std_ = (ms.org in ("FIFA", "UEFA")) and not fiba and not free
-                    want = (1 if ms.report_photos.get("cover") else 0) + len(ms.report_photos.get("final", [])) + \
+                    want = (1 if ms.report_photos.get("cover") else 0) + (1 if ms.report_photos.get("lum") else 0) + len(ms.report_photos.get("final", [])) + \
                            ((len(ms.report_photos.get("face", [])) + len(ms.report_photos.get("shadow", []))) if std_ else 0)
-                    got = (1 if cp["cover"] else 0) + len(cp["final"]) + ((len(cp["face"]) + len(cp["shadow"])) if std_ else 0)
+                    got = (1 if cp["cover"] else 0) + (1 if cp.get("lum") else 0) + len(cp["final"]) + ((len(cp["face"]) + len(cp["shadow"])) if std_ else 0)
                     if got < want:
                         self._show_message_popup("Fotograflar", f"{want - got} fotograf okunamadigi icin rapora eklenemedi. Rapor Fotograflari ekranindan bu fotograflari silip galeriden tekrar secin.")
                 except Exception:
@@ -4217,7 +4319,7 @@ class ReportScreen(Screen):
                 # once fotografsiz YENI raporu dene.
                 import traceback
                 traceback.print_exc()
-                if not any([ms.report_photos.get("cover"), ms.report_photos.get("face"),
+                if not any([ms.report_photos.get("cover"), ms.report_photos.get("lum"), ms.report_photos.get("face"),
                             ms.report_photos.get("shadow"), ms.report_photos.get("final")]):
                     raise
                 data["photos"] = {}
