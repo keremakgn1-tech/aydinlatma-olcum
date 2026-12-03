@@ -167,7 +167,7 @@ I = {
                   "The FIBA test method is defined in the Handbook of Test Methods and Requirements."),
     "ec_avg": ("EC ortalama (ana kamera)", "EC average (main camera)"), "ec_u": ("EC U1 / U2", "EC U1 / U2"),
     "ev_avg": ("EV ortalama (her yön)", "EV average (each direction)"), "ev_u": ("EV U1 / U2", "EV U1 / U2"),
-    "ev_ratio": ("EV yön oranı (min/maks)", "EV direction ratio (min/max)"), "eh_avg": ("EH ortalama (aralık)", "EH average (range)"),
+    "ev_ratio": ("EV yön oranı (min/maks)", "EV direction ratio (min/max)"), "eh_avg": ("EH ortalama", "EH average"),
     "eh_u": ("EH U1 / U2", "EH U1 / U2"),
     "fiba_sum_sub_v2": ("{date}  ·  {n}/{t} nokta", "{date}  ·  {n}/{t} points"),
     "fiba_grid_sub_v2": ("", ""),
@@ -176,7 +176,7 @@ I = {
     "tpa_t": ("TPA - Toplam oyun alanı (22 x 35 m)", "TPA - Total playing area (22 x 35 m)"),
     "ec_row": ("EC ortalama", "EC average"), "ecu1": ("EC düzgünlük U1", "EC uniformity U1"), "ecu2": ("EC düzgünlük U2", "EC uniformity U2"),
     "evd_avg": ("EV {d}° ortalama", "EV {d}° average"), "evd_u1": ("EV {d}° U1", "EV {d}° U1"), "evd_u2": ("EV {d}° U2", "EV {d}° U2"),
-    "evr": ("EV yön oranı", "EV direction ratio"), "ehr": ("EH ortalama (aralık)", "EH average (range)"),
+    "evr": ("EV yön oranı", "EV direction ratio"), "ehr": ("EH ortalama", "EH average"),
     "ehu1": ("EH düzgünlük U1", "EH uniformity U1"), "ehu2": ("EH düzgünlük U2", "EH uniformity U2"),
     "not_meas": ("Ölçülmedi ({m}/{t})", "Not measured ({m}/{t})"),
     "ppa_n": ("{z}  ·  {n} nokta", "{z}  ·  {n} points"),
@@ -915,7 +915,7 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
                 for dr, dc in ((1, 0), (0, 1)):
                     n = (r + dr, c + dc)
                     if n in g and max(v, g[n]) > 0: ratios.append(min(v, g[n]) / max(v, g[n]))
-            rows.append((plane_name[title], num(min(ratios)) if ratios else "-", str(fm[title]["maur_fails"]), f"> {num(data['maur_ratio'])}"))
+            rows.append((plane_name[title], num(min(ratios)) if ratios else "-", str(fm[title]["maur_fails"]), (f"> {num(data['maur_ratio'])}" + (f" / < x{num(th['maur_upper'])}" if th.get("maur_upper") else ""))))
         y = table(p, LX, y, [70, 36, 36, 36], [t("plane"), t("lowest"), t("failures"), t("limit")], rows, 7, ["L", "C", "C", "C"])
         ok = data["maur_ok"]; p.rr(LX, y + 6, CW, 12, 3, OK_BG if ok else BAD_BG)
         p.txt(LX + 6, y + 8.5, CW - 12, 7, t("total_f", f=data["maur_total_fail"], m=data["maur_max_fail"]), "B", 9.5, OK_TX if ok else BAD_TX); y += 24
@@ -949,7 +949,7 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
     if not v2: p.newpage(t("std_title"), t("fiba_std") + "  ·  " + t("fiba_std_sub"))
     rows = [(t("ec_avg"), f"> {P['ec_avg']}", f"> {T['ec_avg']}"), (t("ec_u"), f"{num(P['ec_u1'], 1)} / {num(P['ec_u2'], 1)}", f"{num(T['ec_u1'], 1)} / {num(T['ec_u2'], 1)}"),
             (t("ev_avg"), f"> {P['ev_avg']}", f"> {T['ev_avg']}"), (t("ev_u"), f"{num(P['ev_u1'], 1)} / {num(P['ev_u2'], 1)}", f"{num(T['ev_u1'], 1)} / {num(T['ev_u2'], 1)}"),
-            (t("ev_ratio"), f">= {num(P['ev_dir_ratio'], 1)}", f">= {num(T['ev_dir_ratio'], 1)}"), (t("eh_avg"), f"{P['eh_avg_min']} - {P['eh_avg_max']}", f"{T['eh_avg_min']} - {T['eh_avg_max']}"),
+            (t("ev_ratio"), f">= {num(P['ev_dir_ratio'], 1)}", f">= {num(T['ev_dir_ratio'], 1)}"), (t("eh_avg"), f">= {P['eh_avg_min']}", f">= {T['eh_avg_min']}"),
             (t("eh_u"), f"{num(P['eh_u1'], 1)} / {num(P['eh_u2'], 1)}", f"{num(T['eh_u1'], 1)} / {num(T['eh_u2'], 1)}")]
     if not v2:
         y = table(p, LX, 46, [78, 50, 50], [t("param"), "PPA", "TPA"], rows, 8, ["L", "C", "C"])
@@ -989,9 +989,9 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
         pill_row(y, t("evr"), f">= {num(th['ev_dir_ratio'])}", num(zone["EV"]["dir_ratio"]), zone["EV"]["dir_ratio_ok"]); y += 6.4
         eh = zone["EH"]; block("EH - " + t("p_Eh"))
         if eh["avg"] is None:
-            pill_row(y, t("ehr"), f"{th['eh_avg_min']} - {th['eh_avg_max']}", t("not_meas", m=eh["measured_count"], t=eh["total_count"]), False)
+            pill_row(y, t("ehr"), f">= {th['eh_avg_min']}", t("not_meas", m=eh["measured_count"], t=eh["total_count"]), False)
         else:
-            pill_row(y, t("ehr"), f"{th['eh_avg_min']} - {th['eh_avg_max']}", f"{eh['avg']:.0f}", eh["avg_ok"]); y += 5.0
+            pill_row(y, t("ehr"), f">= {th['eh_avg_min']}", f"{eh['avg']:.0f}", eh["avg_ok"]); y += 5.0
             pill_row(y, t("ehu1"), f">= {num(th['eh_u1'])}", num(eh["u1"]), eh["u1"] >= th["eh_u1"]); y += 5.0
             pill_row(y, t("ehu2"), f">= {num(th['eh_u2'])}", num(eh["u2"]), eh["u2"] >= th["eh_u2"])
 

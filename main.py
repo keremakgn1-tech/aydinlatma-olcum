@@ -352,8 +352,8 @@ STANDARDS = {
             "Ev_min": 1000, "Ev_avg": 1500, "u1v": 0.50, "u2v": 0.60,
             "mcm": "LED: kesinti yok. HID: FPSL A'ya bakiniz",
             "ff": "ort < 3%   maks < 3%",
-            "maur": "> 0.60   (en fazla 10 hata)",
-            "maur_ratio": 0.6, "maur_max_fail": 10,
+            "maur": "> 0.60, komsu < ana nokta x 1.40   (en fazla 10 hata)",
+            "maur_ratio": 0.6, "maur_max_fail": 10, "maur_upper": 1.40,
             "cct": "5000-6200K", "ra": 80, "rg": "< 50",
             "mf": "0.90 (LED)   0.80 (HID)",
         },
@@ -362,8 +362,8 @@ STANDARDS = {
             "Ev_min": 700, "Ev_avg": 1250, "u1v": 0.40, "u2v": 0.50,
             "mcm": "Guc kesintisinden sonra 15 dakika icinde",
             "ff": "ort < 12%   maks < 15%",
-            "maur": "> 0.60   (en fazla 20 hata)",
-            "maur_ratio": 0.6, "maur_max_fail": 20,
+            "maur": "> 0.60, komsu < ana nokta x 1.40   (en fazla 20 hata)",
+            "maur_ratio": 0.6, "maur_max_fail": 20, "maur_upper": 1.40,
             "cct": "5000-6200K", "ra": 80, "rg": "< 50",
             "mf": "0.90 (LED)   0.80 (HID)",
         },
@@ -372,8 +372,8 @@ STANDARDS = {
             "Ev_min": 600, "Ev_avg": 1000, "u1v": 0.40, "u2v": 0.50,
             "mcm": "Guc kesintisinden sonra 15 dakika icinde",
             "ff": "ort < 12%   maks < 15%",
-            "maur": "> 0.60   (en fazla 30 hata)",
-            "maur_ratio": 0.6, "maur_max_fail": 30,
+            "maur": "> 0.60, komsu < ana nokta x 1.40   (en fazla 30 hata)",
+            "maur_ratio": 0.6, "maur_max_fail": 30, "maur_upper": 1.40,
             "cct": "5000-6200K", "ra": 80, "rg": "< 50",
             "mf": "0.90 (LED)   0.80 (HID)",
         },
@@ -382,8 +382,8 @@ STANDARDS = {
             "Ev_min": 350, "Ev_avg": 700, "u1v": 0.35, "u2v": 0.45,
             "mcm": "Guc kesintisinden sonra 15 dakika icinde",
             "ff": "ort < 20%   maks < 30%",
-            "maur": "> 0.50   (en fazla 30 hata)",
-            "maur_ratio": 0.5, "maur_max_fail": 30,
+            "maur": "> 0.50, komsu < ana nokta x 1.40   (en fazla 30 hata)",
+            "maur_ratio": 0.5, "maur_max_fail": 30, "maur_upper": 1.40,
             "cct": "4200-6200K", "ra": 70, "rg": "< 50",
             "mf": "0.90 (LED)   0.70 (HID)",
         },
@@ -2326,7 +2326,7 @@ class StandardsScreen(Screen):
                 ("EC kamera", f"ort > {z['ec_avg']} lx \u00b7 U1 {ge(z['ec_u1'])} \u00b7 U2 {ge(z['ec_u2'])}"),
                 ("EV dikey", f"ort > {z['ev_avg']} lx \u00b7 U1 {ge(z['ev_u1'])} \u00b7 U2 {ge(z['ev_u2'])}"),
                 ("Yon dengesi", f"min/maks {ge(z['ev_dir_ratio'])}"),
-                ("EH yatay", f"ort {z['eh_avg_min']}\u2013{z['eh_avg_max']} lx \u00b7 "
+                ("EH yatay", f"ort \u2265 {z['eh_avg_min']} lx \u00b7 "
                              f"U1 {ge(z['eh_u1'])} \u00b7 U2 {ge(z['eh_u2'])}"),
             ])
         ls = FIBA_STANDARDS["light_source"]
@@ -2499,11 +2499,14 @@ class StandardsScreen(Screen):
         Clock.schedule_once(lambda dt: set_scroll(self.level_scroll, y=1), 0)
 
 
-def compute_maur_failures(by_pos, threshold):
+def compute_maur_failures(by_pos, threshold, upper=None):
     """Izgaradaki her nokta ile SAG ve ASAGI komsusu arasindaki orani kontrol eder.
     (Her komsu ciftini bu sekilde tam bir kez kontrol etmis oluruz.)
-    Rehber: komsu deger, ana nokta x oran'dan BUYUK olmali (MAUR > 0.60) -> oran
-    esige ESIT ya da kucukse hata sayilir.
+    FIFA rehberi: komsu deger, ana nokta x oran'dan BUYUK olmali (MAUR > 0.60)
+      -> oran esige ESIT ya da kucukse hata sayilir (tek yonlu kural).
+    UEFA rehberi (upper=1.40): ek olarak ana noktadan BUYUK komsu, ana nokta x 1.40'tan
+      DUSUK olmali. Bir komsu cifti iki yonden de kontrol edilir; herhangi bir yonde
+      kural bozulursa cift TEK hata sayilir.
     Donen: [((r1,c1),(r2,c2), deger1, deger2, oran), ...] - basarisiz olanlar."""
     failures = []
     for (r, c), v in by_pos.items():
@@ -2511,9 +2514,12 @@ def compute_maur_failures(by_pos, threshold):
             neighbor = (r + dr, c + dc)
             if neighbor in by_pos:
                 v2 = by_pos[neighbor]
-                biggest = max(v, v2)
-                ratio = (min(v, v2) / biggest) if biggest > 0 else 1.0
-                if ratio <= threshold:
+                lo, hi = min(v, v2), max(v, v2)
+                ratio = (lo / hi) if hi > 0 else 1.0
+                bad = ratio <= threshold
+                if upper is not None and not bad:
+                    bad = hi >= lo * upper
+                if bad:
                     failures.append(((r, c), neighbor, v, v2, ratio))
     return failures
 
@@ -2923,7 +2929,7 @@ class ControlScreen(Screen):
         maur_max_fail = thresholds.get("maur_max_fail")
         maur_failing_points = set()
         if self.maur_mode and maur_threshold is not None:
-            maur_failures = compute_maur_failures(by_pos, maur_threshold)
+            maur_failures = compute_maur_failures(by_pos, maur_threshold, thresholds.get("maur_upper"))
             for (r1, c1), (r2, c2), v1, v2, ratio in maur_failures:
                 maur_failing_points.add((r1, c1))
                 maur_failing_points.add((r2, c2))
@@ -4394,14 +4400,14 @@ class ReportScreen(Screen):
 
                 eh = zone["EH"]
                 if eh["avg"] is not None:
-                    crit_pdf_row("EH Ortalama (aralik)", f"{th['eh_avg_min']}-{th['eh_avg_max']}",
+                    crit_pdf_row("EH Ortalama >=", f"{th['eh_avg_min']}",
                                  f"{eh['avg']:.0f}", eh["avg_ok"])
                     crit_pdf_row("EH Duzgunluk U1 >=", f"{th['eh_u1']:.2f}", f"{eh['u1']:.2f}",
                                  eh["u1"] >= th["eh_u1"])
                     crit_pdf_row("EH Duzgunluk U2 >=", f"{th['eh_u2']:.2f}", f"{eh['u2']:.2f}",
                                  eh["u2"] >= th["eh_u2"])
                 else:
-                    crit_pdf_row("EH", f"{th['eh_avg_min']}-{th['eh_avg_max']}",
+                    crit_pdf_row("EH", f">= {th['eh_avg_min']}",
                                  f"Olculmedi (0/{eh['total_count']})", False)
                 pdf.ln(6)
 
@@ -4785,6 +4791,7 @@ class ReportScreen(Screen):
             "threshold_ratio": ("E\u015fik oran", "Threshold ratio"),
             "total_fails": ("Toplam hata (5 d\u00fczlem)", "Total fails (5 planes)"),
             "allowed": ("izin verilen", "allowed"),
+            "neighbour_upper": ("Kom\u015fu < ana nokta", "Neighbour < primary point"),
             "no_maur_fails": ("Hi\u00e7bir d\u00fczlemde MAUR e\u015fi\u011fini a\u015fan kom\u015fu nokta \u00e7ifti bulunamad\u0131.",
                               "No adjacent point pairs exceeding the MAUR threshold were found in any plane."),
             "faulty_pairs": ("hatal\u0131 \u00e7ift", "faulty pairs"),
@@ -5163,7 +5170,9 @@ class ReportScreen(Screen):
             if data["maur_ratio"] is None:
                 pdf.cell(0, 7, t("maur_not_specified"), ln=True)
             else:
-                pdf.cell(0, 7, f"{t('threshold_ratio')}: {data['maur_ratio']:.2f}   |   "
+                _up = data.get("maur_upper")
+                _up_txt = f"   |   {t('neighbour_upper')} x {_up:.2f}" if _up else ""
+                pdf.cell(0, 7, f"{t('threshold_ratio')}: {data['maur_ratio']:.2f}{_up_txt}   |   "
                                f"{t('total_fails')}: {data['maur_total_fail']} / "
                                f"{t('allowed')} {data['maur_max_fail']}", ln=True)
                 pdf.set_font(BASE_FONT, "B", 11)
@@ -5486,6 +5495,11 @@ class ReportScreen(Screen):
             if data["maur_ratio"] is None:
                 ws.cell(row=row, column=1, value="Bu standart seviyesi icin MAUR belirtilmemis.")
             else:
+                if data.get("maur_upper"):
+                    ws.cell(row=row, column=1,
+                            value=f"Kural: komsu > ana nokta x {data['maur_ratio']:.2f} ve "
+                                  f"komsu < ana nokta x {data['maur_upper']:.2f}")
+                    row += 1
                 ws.cell(row=row, column=1,
                         value=f"Toplam hata (5 duzlem): {data['maur_total_fail']} / "
                               f"izin verilen {data['maur_max_fail']}")
@@ -5611,10 +5625,10 @@ class ReportScreen(Screen):
 
             eh = zone["EH"]
             if eh["avg"] is not None:
-                rows = [("Ortalama (aralik)", f"{th['eh_avg_min']}-{th['eh_avg_max']}", f"{eh['avg']:.0f}", eh["avg_ok"]),
+                rows = [("Ortalama", f">= {th['eh_avg_min']}", f"{eh['avg']:.0f}", eh["avg_ok"]),
                         *uni("eh", th["eh_u1"], th["eh_u2"], eh)]
             else:
-                rows = [("Olculmedi", f"{th['eh_avg_min']}-{th['eh_avg_max']}", f"0/{eh['total_count']}", False)]
+                rows = [("Olculmedi", f">= {th['eh_avg_min']}", f"0/{eh['total_count']}", False)]
             self.content_area.add_widget(plane_card("Eh - Yatay", eh["ok"], rows))
 
         # --- Isik Kaynagi (Tablo 6): Flicker/CRI/Renk Sicakligi - TPA'nin her noktasi
@@ -5722,7 +5736,7 @@ class ReportScreen(Screen):
         if maur_ratio is not None:
             for title, kind in PROBES:
                 plane_pos = {(d["r"], d["c"]): d["values"][title] for d in measured.values()}
-                plane_failures = compute_maur_failures(plane_pos, maur_ratio)
+                plane_failures = compute_maur_failures(plane_pos, maur_ratio, thresholds.get("maur_upper"))
                 fifa_metrics[title]["maur_fails"] = len(plane_failures)
                 fifa_metrics[title]["maur_fail_details"] = [
                     {
@@ -5747,6 +5761,7 @@ class ReportScreen(Screen):
             "rows": ms.rows_count_val, "cols": ms.cols_count_val,
             "plane_groups": plane_groups, "all_pass": all_pass,
             "maur_ratio": maur_ratio, "maur_max_fail": maur_max_fail,
+            "maur_upper": thresholds.get("maur_upper"),
             "maur_total_fail": maur_total_fail, "maur_ok": maur_ok,
             "project_info": dict(ms.project_info),
             "fifa_info": dict(ms.fifa_info),
@@ -5835,7 +5850,7 @@ class ReportScreen(Screen):
                 eh_min, eh_max = min(eh_vals), max(eh_vals)
                 eh_u1 = (eh_min / eh_max) if eh_max else 0
                 eh_u2 = (eh_min / eh_avg) if eh_avg else 0
-                eh_avg_ok = th["eh_avg_min"] <= eh_avg <= th["eh_avg_max"]
+                eh_avg_ok = eh_avg >= th["eh_avg_min"]   # ust sinir yok: standart degerin ustu de uygun
                 eh_ok = eh_avg_ok and eh_u1 >= th["eh_u1"] and eh_u2 >= th["eh_u2"]
             else:
                 eh_avg = eh_min = eh_max = eh_u1 = eh_u2 = None
@@ -6380,7 +6395,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v49"
+    APP_VERSION = "v50"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)

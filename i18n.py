@@ -254,7 +254,7 @@ EN_PHRASES = [
  "Manual measurement not tied to any standard. If you enter no target values the report makes no comparison; it only shows avg/min/max/U1/U2 and the maps."),
 ("Tum ayrintilar (bakim, kamasma, titresim) \u203a", "All details (maintenance, glare, flicker) \u203a"),
 ("Ayrintilari gizle \u2039", "Hide details \u2039"),
-("en fazla ", "at most "), ("en cok ", "at most "), (" hata", " failures"),
+("komsu < ana nokta x", "neighbour < primary point x"), ("en fazla ", "at most "), ("en cok ", "at most "), (" hata", " failures"),
 ("SECILI", "SELECTED"), ("Eh yatay", "Eh horizontal"), ("Ev dikey", "Ev vertical"), ("Izgara", "Grid"),
 ("Standardi uygula", "Apply standard"), ("olarak degistirilecek.", "will be set as the active standard."),
 ("Evet, uygula", "Yes, apply"), ("Vazgec", "Cancel"),
