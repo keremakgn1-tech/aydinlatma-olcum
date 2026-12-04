@@ -6676,7 +6676,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v58"
+    APP_VERSION = "v59"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)

@@ -131,8 +131,6 @@ I = {
     "hf_eh": ("Yatay (Eh): zemin seviyesinde", "Horizontal (Eh): at floor level"),
     "hf_ev": ("Dikey (Ev 0°, 90°, 180°, 270°): zeminden 1,5 m", "Vertical (Ev 0°, 90°, 180°, 270°): 1.5 m above the floor"),
     "hf_ec": ("Ana kamera yönü (EC): zeminden 1,5 m", "Main camera direction (EC): 1.5 m above the floor"),
-    "scope_note_fiba": ("Bu rapor, ŞAH Elektrik tarafından sahada yapılan ölçüm ve denetim sonuçlarını içerir; resmî bir FIBA onayı veya sertifikası yerine geçmez.",
-                        "This report contains the results of on-site measurement and inspection carried out by ŞAH Elektrik; it does not replace an official FIBA approval or certificate."),
     "scope_note": ("Bu rapor, ŞAH Elektrik tarafından sahada yapılan ölçüm ve denetim sonuçlarını içerir; FIFA / UEFA Kalite Programı sertifikası yerine geçmez.",
                    "This report contains the results of on-site measurement and inspection carried out by ŞAH Elektrik; it does not replace a FIFA / UEFA Quality Programme certificate."),
     "lum_count": ("Armatür adedi", "Number of luminaires"), "lum_types": ("Armatür tipleri", "Luminaire types"),
@@ -820,8 +818,8 @@ def cover_sheet(p, t, proj, fi, std_name, grid_txt, fiba=False, areas_txt="", cl
             if photo_cell(p, lum_ph, LX + 116, y0_, 62, hh, caption=t("lum_photo")): y = max(y, y0_ + hh)
         else:
             y = kv_card(p, LX, y, CW, t("luminaires"), lrows, 7)
-    if v2 and y < 266:
-        p.f("", 6.5, GRAY); p.set_xy(LX, y + 5); p.multi_cell(CW, 3.4, t("scope_note_fiba" if fiba else "scope_note"))
+    if v2 and not fiba and y < 266:
+        p.f("", 6.5, GRAY); p.set_xy(LX, y + 5); p.multi_cell(CW, 3.4, t("scope_note"))
 
 
 def _arc_pts(cx, cy, rad, a0, a1, n=28):
