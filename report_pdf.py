@@ -435,7 +435,7 @@ def dir_labels(p, x0, y0, W, H, pad=0, cam_label=None, cam_above=False):
             cx = x0 + W / 2; cy = y0 - 18; camera_icon(p, cx, cy, .85)
             p.txt(cx + 8, cy - 2, 40, 4.4, cam_label, "M", 7, GRAY)
         else:
-            cx = x0 + W / 2 + 22; cy = y0 - 4.6 - pad
+            cx = x0 + W / 2; cy = y0 - 11.7 - pad      # 270° etiketinin tam ustunde, ortada
             camera_icon(p, cx, cy, .66)
             p.txt(cx + 5.5, cy - 2.2, 36, 4.4, cam_label, "M", 6.3, GRAY)
     for s, x, y in (("270°", x0 + W / 2 - 8, y0 - 7 - pad), ("90°", x0 + W / 2 - 8, y0 + H + 1.5 + pad)):
@@ -465,14 +465,14 @@ def heatmap(p, g, R, C, x0, y0, cw, ch, gridno, ppa=None, fs=7.5, marks=None):
             t = (v - lo) / (hi - lo) if hi > lo else .5; col = heat_col(t); dark = t > .55
             p.rr(x + .3, y + .3, cw - .6, ch - .6, 1.2, col)
             if ch >= 6.5:
-                p.txt(x, y + (ch - 4.9), cw, 4.4, str(v), "B", fs, (255, 255, 255) if dark else INK, "C")
-                p.txt(x + .9, y + .6, cw, 2.6, str(gridno.get((r, c), "")), "", 4.6, (255, 255, 255) if dark else (110, 110, 110))
+                p.txt(x, y + (ch - 4.7), cw, 4.4, str(v), "B", fs, (255, 255, 255) if dark else INK, "C")
+                p.txt(x + .8, y + .45, cw, 2.6, str(gridno.get((r, c), "")), "", 4.4, (255, 255, 255) if dark else (110, 110, 110))
                 if (r, c) in low or (r, c) in high:
                     p.set_fill_color(*((59, 130, 220) if (r, c) in low else (214, 60, 55))); p.rect(x + cw - 3.2, y + .6, 2.4, 2.4, "F")
             else:
                 # KOMPAKT hucre (sayfada 2 harita): grid no sol-ustte kucuk, deger saga yasli, isaret sol-altta -> uc oge birbirine binmez
-                p.txt(x, y + ch / 2 - 2.2, cw - .9, 4.4, str(v), "B", min(fs, 5.8), (255, 255, 255) if dark else INK, "R")
-                p.txt(x + .7, y + .45, cw, 2.2, str(gridno.get((r, c), "")), "", 3.4, (255, 255, 255) if dark else (110, 110, 110))
+                p.txt(x, y + ch / 2 - 1.55, cw - .9, 4.4, str(v), "B", min(fs, 5.6), (255, 255, 255) if dark else INK, "R")
+                p.txt(x + .6, y + .3, cw, 2.2, str(gridno.get((r, c), "")), "", 3.2, (255, 255, 255) if dark else (110, 110, 110))
                 if (r, c) in low or (r, c) in high:
                     p.set_fill_color(*((59, 130, 220) if (r, c) in low else (214, 60, 55))); p.rect(x + .8, y + ch - 2.1, 1.3, 1.3, "F")
     if marks:
@@ -1157,9 +1157,9 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
         if not v2: p.newpage(f"{t('map_title')}  ·  {t('p_' + key)}", t("map_sub_fiba"))
         g = {(d["r"], d["c"]): d["values"].get(key) for d in meas.values()}
         if v2:
-            by = 44 + bi * 117; dual = len(chunk) > 1
+            by = 44 + bi * 119; dual = len(chunk) > 1
             p.rr(LX, by, 1.4, 5.4, .6, YEL); p.txt(LX + 4, by - .2, 120, 6, t("p_" + key), "B", 9)
-            cw = min(168 / R, 14); chh = min((60 if dual else 92) / C, cw * .66); x0 = (210 - R * cw) / 2; y0 = by + 12
+            cw = min(168 / R, 14); chh = min((54 if dual else 92) / C, cw * (.66 if dual else .88)); x0 = (210 - R * cw) / 2; y0 = by + 20.5   # kamera + 270° etiketi baslik satirinin ALTINDA baslar
         else:
             cw = min(168 / R, 118 / C); x0 = (210 - R * cw) / 2; y0 = 56; chh = cw
         heatmap(p, g, R, C, x0, y0, cw, chh, gn, (margin, R - margin - 1, margin, C - margin - 1), 6.4); dir_labels(p, x0, y0, R * cw, C * chh, 0, cam_label=t("cam_pos"))
