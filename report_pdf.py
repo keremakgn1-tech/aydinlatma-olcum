@@ -40,6 +40,7 @@ I = {
     "ls_flicker": ("Titreşim (flicker faktörü)", "Flicker factor"),
     "ls_cri": ("Renk geriverimi (CRI)", "Colour rendering (CRI)"),
     "ls_cct": ("Renk sıcaklığı", "Colour temperature"),
+    "ls_unread": ("Okunamadı", "Unreadable"),
     "ls_cct_req": ("4000 - 6000 K  (ort.dan ± 500 K)", "4000 - 6000 K  (± 500 K from avg)"),
     "ls_none": ("Girilmedi", "Not entered"),
     "ls_note": ("Bu değerler T-10A/T-10MA ile ölçülemez; renk ölçer / flicker ölçer ile ayrıca ölçülüp uygulamaya girilmelidir.",
@@ -463,10 +464,17 @@ def heatmap(p, g, R, C, x0, y0, cw, ch, gridno, ppa=None, fs=7.5, marks=None):
                 p.txt(x + .9, y + .6, cw, 2.6, str(gridno.get((r, c), "")), "", 4.6, (150, 150, 150)); continue
             t = (v - lo) / (hi - lo) if hi > lo else .5; col = heat_col(t); dark = t > .55
             p.rr(x + .3, y + .3, cw - .6, ch - .6, 1.2, col)
-            p.txt(x, y + (ch - 4.9 if ch >= 6.5 else ch / 2 - 2.2), cw, 4.4, str(v), "B", fs, (255, 255, 255) if dark else INK, "C")
-            p.txt(x + .9, y + .6, cw, 2.6, str(gridno.get((r, c), "")), "", 4.6, (255, 255, 255) if dark else (110, 110, 110))
-            if (r, c) in low or (r, c) in high:
-                p.set_fill_color(*((59, 130, 220) if (r, c) in low else (214, 60, 55))); p.rect(x + cw - 3.2, y + .6, 2.4, 2.4, "F")
+            if ch >= 6.5:
+                p.txt(x, y + (ch - 4.9), cw, 4.4, str(v), "B", fs, (255, 255, 255) if dark else INK, "C")
+                p.txt(x + .9, y + .6, cw, 2.6, str(gridno.get((r, c), "")), "", 4.6, (255, 255, 255) if dark else (110, 110, 110))
+                if (r, c) in low or (r, c) in high:
+                    p.set_fill_color(*((59, 130, 220) if (r, c) in low else (214, 60, 55))); p.rect(x + cw - 3.2, y + .6, 2.4, 2.4, "F")
+            else:
+                # KOMPAKT hucre (sayfada 2 harita): grid no sol-ustte kucuk, deger saga yasli, isaret sol-altta -> uc oge birbirine binmez
+                p.txt(x, y + ch / 2 - 2.2, cw - .9, 4.4, str(v), "B", min(fs, 5.8), (255, 255, 255) if dark else INK, "R")
+                p.txt(x + .7, y + .45, cw, 2.2, str(gridno.get((r, c), "")), "", 3.4, (255, 255, 255) if dark else (110, 110, 110))
+                if (r, c) in low or (r, c) in high:
+                    p.set_fill_color(*((59, 130, 220) if (r, c) in low else (214, 60, 55))); p.rect(x + .8, y + ch - 2.1, 1.3, 1.3, "F")
     if marks:
         p.set_draw_color(*BAD_TX); p.set_line_width(.5)
         for (r, c) in marks:
@@ -1056,9 +1064,9 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
         y = table(p, LX, 46, [78, 50, 50], [t("param"), "PPA", "TPA"], rows, 8, ["L", "C", "C"])
         p.rr(LX, y + 8, CW, 20, 3, CARD); p.set_xy(LX + 5, y + 10.5); p.f("", 7, GRAY); p.multi_cell(CW - 10, 4.2, t("fiba_note"))
 
-    def pill_row(y, label, req, meas_s, ok):
+    def pill_row(y, label, req, meas_s, ok, none_key="ls_none"):
         p.txt(LX + 4, y, 74, 4.6, label, "", 6.8); p.txt(LX + 78, y, 34, 4.6, req, "", 6.8, GRAY, "C")
-        p.txt(LX + 112, y, 34, 4.6, meas_s, "M", 6.8, (GRAY if ok is None else (INK if ok else BAD_TX)), "C"); p.pill(LX + 152, y + .4, 20, 3.8, (t("ls_none") if ok is None else (t("pass") if ok else t("fail"))), ok, 5.3)
+        p.txt(LX + 112, y, 34, 4.6, meas_s, "M", 6.8, (GRAY if ok is None else (INK if ok else BAD_TX)), "C"); p.pill(LX + 152, y + .4, 20, 3.8, (t(none_key) if ok is None else (t("pass") if ok else t("fail"))), ok, 5.3)
 
     for zone_name, th, ztitle in (("PPA", P, t("ppa_t")), ("TPA", T, t("tpa_t"))):
         zone = data["zones"].get(zone_name)
@@ -1096,17 +1104,45 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
             pill_row(y, t("ehu1"), f">= {num(th['eh_u1'])}", num(eh["u1"]), eh["u1"] >= th["eh_u1"]); y += 5.0
             pill_row(y, t("ehu2"), f">= {num(th['eh_u2'])}", num(eh["u2"]), eh["u2"] >= th["eh_u2"])
         if zone_name == "TPA":   # FIBA Tablo 6: isik kaynagi (TPA'nin her noktasi)
-            def _pn(x):
-                try: return float(str(x).replace("%", "").replace("K", "").replace("k", "").replace(",", ".").strip())
-                except Exception: return None
+            import re as _re
+
+            def _nums(x):   # serbest metinden sayilari cek: "<%0.1", "0,1 %", "5535-5558 K araliginda" ...
+                out = []
+                for m_ in _re.findall(r"\d+(?:[.,]\d+)?", str(x or "")):
+                    try: out.append(float(m_.replace(",", ".")))
+                    except Exception: pass
+                return out
+
+            def _fmt(v, dec=2):
+                q = f"{v:.{dec}f}"
+                if "." in q: q = q.rstrip("0").rstrip(".")
+                return q.replace(".", ",") if lang == "tr" else q
             y += 9; block(t("ls_title"))
             fl = fi.get("flicker_max") or fi.get("flicker_avg"); cr = fi.get("colour_rendering_ra"); ct = fi.get("colour_temp_tc")
-            for lab, req, raw, fn in ((t("ls_flicker"), "<= 1 %", fl, lambda v: v <= 1.0), (t("ls_cri"), ">= Ra 80", cr, lambda v: v >= 80),
-                                      (t("ls_cct"), "4000 - 6000 K", ct, lambda v: 4000 <= v <= 6000)):
-                v = _pn(raw)
-                if v is None: pill_row(y, lab, req, str(raw) if raw else "-", None)
-                else: pill_row(y, lab, req, str(raw), fn(v))
-                y += 5.0
+            # 1) flicker faktoru: en yuksek girilen sayi <= %1 olmali
+            fn_ = _nums(fl)
+            if fn_:
+                v = max(fn_); shown = ("< " if "<" in str(fl) else "") + _fmt(v) + " %"
+                pill_row(y, t("ls_flicker"), "<= 1 %", shown, v <= 1.0)
+            else:
+                pill_row(y, t("ls_flicker"), "<= 1 %", str(fl).strip() if fl else "-", None, "ls_none" if not fl else "ls_unread")
+            y += 5.0
+            # 2) CRI >= Ra 80
+            cn_ = _nums(cr)
+            if cn_:
+                v = min(cn_); pill_row(y, t("ls_cri"), ">= Ra 80", _fmt(v, 1) if len(cn_) == 1 else " - ".join(_fmt(q, 1) for q in (min(cn_), max(cn_))), v >= 80)
+            else:
+                pill_row(y, t("ls_cri"), ">= Ra 80", str(cr).strip() if cr else "-", None, "ls_none" if not cr else "ls_unread")
+            y += 5.0
+            # 3) renk sicakligi: tek deger ya da aralik (min-maks); hepsi 4000-6000 K ve ort.dan +-500 K
+            tn_ = [q for q in _nums(ct) if 1000 <= q <= 20000]
+            if tn_:
+                lo_, hi_ = min(tn_), max(tn_)
+                shown = (f"{lo_:.0f} K" if len(tn_) == 1 or lo_ == hi_ else f"{lo_:.0f} - {hi_:.0f} K")
+                pill_row(y, t("ls_cct"), "4000 - 6000 K", shown, 4000 <= lo_ and hi_ <= 6000 and (hi_ - lo_) <= 1000)
+            else:
+                pill_row(y, t("ls_cct"), "4000 - 6000 K", str(ct).strip() if ct else "-", None, "ls_none" if not ct else "ls_unread")
+            y += 5.0
             p.f("", 6.3, GRAY); p.set_xy(LX + 2, y + 1.5); p.multi_cell(CW - 4, 3.3, t("ls_sub") + "  ·  " + t("ls_note"))
 
     p.newpage(t("grid_title"), t("fiba_grid_sub_v2") if v2 else t("fiba_grid_sub"))
