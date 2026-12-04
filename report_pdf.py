@@ -36,7 +36,7 @@ I = {
     "court": ("Saha ölçüsü", "Court size"),
     "cam_pos": ("Ana kamera", "Main camera"),
     "ls_title": ("Işık kaynağı (FIBA Tablo 6)", "Light source (FIBA Table 6)"),
-    "ls_sub": ("TPA'nın her noktası bu değerleri sağlamalıdır", "Every point of the TPA shall meet these values"),
+    "ls_sub": ("FIBA Tablo 6 referans değerleri", "FIBA Table 6 reference values"),
     "ls_flicker": ("Titreşim (flicker faktörü)", "Flicker factor"),
     "ls_cri": ("Renk geriverimi (CRI)", "Colour rendering (CRI)"),
     "ls_cct": ("Renk sıcaklığı", "Colour temperature"),
@@ -1119,30 +1119,17 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
                 return q.replace(".", ",") if lang == "tr" else q
             y += 9; block(t("ls_title"))
             fl = fi.get("flicker_max") or fi.get("flicker_avg"); cr = fi.get("colour_rendering_ra"); ct = fi.get("colour_temp_tc")
-            # 1) flicker faktoru: en yuksek girilen sayi <= %1 olmali
+
+            def info_row(y_, label, req, meas_s):   # SADECE bilgi: gecti/kaldi ibaresi YOK
+                p.txt(LX + 4, y_, 74, 4.6, label, "", 6.8); p.txt(LX + 78, y_, 34, 4.6, req, "", 6.8, GRAY, "C")
+                p.txt(LX + 112, y_, 34, 4.6, meas_s, "M", 6.8, INK if meas_s != "-" else GRAY, "C")
+            # girilen serbest metni duzgun yaz (<%0.1 -> < 0.1 %, "5535-5558 K araliginda" -> 5535 - 5558 K); okunamazsa oldugu gibi
             fn_ = _nums(fl)
-            if fn_:
-                v = max(fn_); shown = ("< " if "<" in str(fl) else "") + _fmt(v) + " %"
-                pill_row(y, t("ls_flicker"), "<= 1 %", shown, v <= 1.0)
-            else:
-                pill_row(y, t("ls_flicker"), "<= 1 %", str(fl).strip() if fl else "-", None, "ls_none" if not fl else "ls_unread")
-            y += 5.0
-            # 2) CRI >= Ra 80
+            info_row(y, t("ls_flicker"), "<= 1 %", (("< " if "<" in str(fl) else "") + _fmt(max(fn_)) + " %") if fn_ else (str(fl).strip() if fl else "-")); y += 5.0
             cn_ = _nums(cr)
-            if cn_:
-                v = min(cn_); pill_row(y, t("ls_cri"), ">= Ra 80", _fmt(v, 1) if len(cn_) == 1 else " - ".join(_fmt(q, 1) for q in (min(cn_), max(cn_))), v >= 80)
-            else:
-                pill_row(y, t("ls_cri"), ">= Ra 80", str(cr).strip() if cr else "-", None, "ls_none" if not cr else "ls_unread")
-            y += 5.0
-            # 3) renk sicakligi: tek deger ya da aralik (min-maks); hepsi 4000-6000 K ve ort.dan +-500 K
+            info_row(y, t("ls_cri"), ">= Ra 80", (_fmt(cn_[0], 1) if len(cn_) == 1 else " - ".join(_fmt(q, 1) for q in (min(cn_), max(cn_)))) if cn_ else (str(cr).strip() if cr else "-")); y += 5.0
             tn_ = [q for q in _nums(ct) if 1000 <= q <= 20000]
-            if tn_:
-                lo_, hi_ = min(tn_), max(tn_)
-                shown = (f"{lo_:.0f} K" if len(tn_) == 1 or lo_ == hi_ else f"{lo_:.0f} - {hi_:.0f} K")
-                pill_row(y, t("ls_cct"), "4000 - 6000 K", shown, 4000 <= lo_ and hi_ <= 6000 and (hi_ - lo_) <= 1000)
-            else:
-                pill_row(y, t("ls_cct"), "4000 - 6000 K", str(ct).strip() if ct else "-", None, "ls_none" if not ct else "ls_unread")
-            y += 5.0
+            info_row(y, t("ls_cct"), "4000 - 6000 K", ((f"{min(tn_):.0f} K" if len(tn_) == 1 or min(tn_) == max(tn_) else f"{min(tn_):.0f} - {max(tn_):.0f} K")) if tn_ else (str(ct).strip() if ct else "-")); y += 5.0
             p.f("", 6.3, GRAY); p.set_xy(LX + 2, y + 1.5); p.multi_cell(CW - 4, 3.3, t("ls_sub") + "  ·  " + t("ls_note"))
 
     p.newpage(t("grid_title"), t("fiba_grid_sub_v2") if v2 else t("fiba_grid_sub"))
