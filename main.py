@@ -5692,6 +5692,9 @@ class ReportScreen(Screen):
             row += 1
             ws.cell(row=row, column=1, value="Olculen Nokta").font = bold
             ws.cell(row=row, column=2, value=f"{data['measured_count']}/{data['total_points']}")
+            row += 1
+            ws.cell(row=row, column=1, value="Olcum Yuksekligi").font = bold
+            ws.cell(row=row, column=2, value="Saha yuzeyinden 1 m (Eh: yukari bakan, sahaya paralel; Ev: sahaya dik, 0/90/180/270 derece)")
             row += 2
 
             verdict = "KRITERLERI KARSILIYOR" if data["all_pass"] else "KRITERLERI KARSILAMIYOR"
@@ -6239,6 +6242,9 @@ class ReportScreen(Screen):
             row += 1
             ws.cell(row=row, column=1, value="PPA kenar payi (halka)").font = bold
             ws.cell(row=row, column=2, value=data["ppa_margin"])
+            row += 1
+            ws.cell(row=row, column=1, value="Olcum Yuksekligi").font = bold
+            ws.cell(row=row, column=2, value="Eh: zemin seviyesinde; Ev (0/90/180/270): zeminden 1,5 m; ana kamera yonu (EC): zeminden 1,5 m")
             row += 2
             c = ws.cell(row=row, column=1,
                         value="KRITERLERI KARSILIYOR" if data["all_pass"] else "KRITERLERI KARSILAMIYOR")
@@ -6670,7 +6676,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v57"
+    APP_VERSION = "v58"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)

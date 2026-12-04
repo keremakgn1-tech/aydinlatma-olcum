@@ -36,7 +36,6 @@ I = {
     "court": ("Saha ölçüsü", "Court size"),
     "cam_pos": ("Ana kamera", "Main camera"),
     "ls_title": ("Işık kaynağı (FIBA Tablo 6)", "Light source (FIBA Table 6)"),
-    "ls_sub": ("FIBA Tablo 6 referans değerleri", "FIBA Table 6 reference values"),
     "ls_flicker": ("Titreşim (flicker faktörü)", "Flicker factor"),
     "ls_cri": ("Renk geriverimi (CRI)", "Colour rendering (CRI)"),
     "ls_cct": ("Renk sıcaklığı", "Colour temperature"),
@@ -124,6 +123,16 @@ I = {
     "appr_text": ("Bu rapor, belirtilen standart ve ölçüm koşulları kapsamında, sahada alınan ölçümlere dayanılarak hazırlanmıştır.",
                   "This report has been prepared from on-site measurements, within the scope of the stated standard and measurement conditions."),
     "cs_title_v2": ("Denetim ve Ekipman Bilgileri", "Inspection & Equipment Details"),
+    "h_title": ("Ölçüm yüksekliği: saha yüzeyinden 1 m", "Measurement height: 1 m above the pitch surface"),
+    "h_eh": ("Yatay (Eh): ölçer yukarı bakacak şekilde, sahaya paralel", "Horizontal (Eh): meter facing upwards, parallel to the pitch"),
+    "h_ev": ("Dikey (Ev): alıcı kafa sahaya dik; her grid noktasında 0°, 90°, 180° ve 270° yönlerinde",
+             "Vertical (Ev): receptor head perpendicular to the pitch; at 0°, 90°, 180° and 270° at every grid point"),
+    "hf_title": ("Ölçüm yüksekliği", "Measurement height"),
+    "hf_eh": ("Yatay (Eh): zemin seviyesinde", "Horizontal (Eh): at floor level"),
+    "hf_ev": ("Dikey (Ev 0°, 90°, 180°, 270°): zeminden 1,5 m", "Vertical (Ev 0°, 90°, 180°, 270°): 1.5 m above the floor"),
+    "hf_ec": ("Ana kamera yönü (EC): zeminden 1,5 m", "Main camera direction (EC): 1.5 m above the floor"),
+    "scope_note_fiba": ("Bu rapor, ŞAH Elektrik tarafından sahada yapılan ölçüm ve denetim sonuçlarını içerir; resmî bir FIBA onayı veya sertifikası yerine geçmez.",
+                        "This report contains the results of on-site measurement and inspection carried out by ŞAH Elektrik; it does not replace an official FIBA approval or certificate."),
     "scope_note": ("Bu rapor, ŞAH Elektrik tarafından sahada yapılan ölçüm ve denetim sonuçlarını içerir; FIFA / UEFA Kalite Programı sertifikası yerine geçmez.",
                    "This report contains the results of on-site measurement and inspection carried out by ŞAH Elektrik; it does not replace a FIFA / UEFA Quality Programme certificate."),
     "lum_count": ("Armatür adedi", "Number of luminaires"), "lum_types": ("Armatür tipleri", "Luminaire types"),
@@ -171,7 +180,7 @@ I = {
     "ph_final_title": ("Tamamlanmış Kurulum Fotoğrafları", "Photographs of the Completed Installation"),
     "ph_final_sub": ("Ölçüm yapılan tesisin tamamlanmış hâli", "Completed installation of the measured facility"),
     "approved_by": ("ONAYLAYAN", "APPROVED BY"), "name_sig": ("Ad / imza / tarih", "Name / signature / date"),
-    "fiba_std": ("FIBA Resmi Basketbol Kuralları 2024, Bölüm 12", "FIBA Official Basketball Rules 2024, Chapter 12"),
+    "fiba_std": ("FIBA Resmi Basketbol Kuralları 2024", "FIBA Official Basketball Rules 2024"),
     "fiba_std_sub": ("Tablo 5 - aydınlık şiddeti gereksinimleri", "Table 5 - illuminance requirements"),
     "fiba_note": ("Titreşim, renk geriverimi, renk sıcaklığı, kamaşma ve görsel muayene (Kural 12.2.2 - 12.2.6) manuel aydınlık şiddeti ölçümünün dışındadır. "
                   "FIBA test yöntemi 'Handbook of Test Methods and Requirements' belgesinde tanımlıdır.",
@@ -796,7 +805,7 @@ def cover_sheet(p, t, proj, fi, std_name, grid_txt, fiba=False, areas_txt="", cl
         rows.append((t("head", n=i) + ("  (Eh)" if i == 0 else f"  (Ev {[0, 90, 180, 270][i - 1]}°)"), fi.get("meter_model") or "-", fi.get(k) or "-", "" if v2 else "-"))
     rows.append((t("colour_meter"), fi.get("colour_meter") or "-", fi.get("colour_meter_serial") or "-", fi.get("colour_meter_cal_date") or "-"))
     y = table(p, LX, y, [62, 52, 32, 32], [t("item"), t("model"), t("serial"), t("cal")], rows, 6.4)
-    if not free: p.txt(LX, y + 1, CW, 4, t("cal_note"), "", 6.5, GRAY)
+    if not free and not fiba: p.txt(LX, y + 1, CW, 4, t("cal_note"), "", 6.5, GRAY)
     y += 9
     p.txt(LX, y, 100, 5, t("grid"), "B", 9); p.txt(LX + 30, y, 150, 5, grid_txt, "", 7.5, GRAY); y += 8
     if not fiba or v2:
@@ -812,7 +821,7 @@ def cover_sheet(p, t, proj, fi, std_name, grid_txt, fiba=False, areas_txt="", cl
         else:
             y = kv_card(p, LX, y, CW, t("luminaires"), lrows, 7)
     if v2 and y < 266:
-        p.f("", 6.5, GRAY); p.set_xy(LX, y + 5); p.multi_cell(CW, 3.4, t("scope_note"))
+        p.f("", 6.5, GRAY); p.set_xy(LX, y + 5); p.multi_cell(CW, 3.4, t("scope_note_fiba" if fiba else "scope_note"))
 
 
 def _arc_pts(cx, cy, rad, a0, a1, n=28):
@@ -821,41 +830,49 @@ def _arc_pts(cx, cy, rad, a0, a1, n=28):
 
 
 def fiba_court(p, x0, y0, px, py):
-    """FIBA basketbol sahasi (28 x 15 m) cizgileri. Koordinat: TPA (35 x 22 m) icinde, saha (3.5, 3.5)'ten baslar.
-    px, py = bir metrenin mm karsiligi (yatay / dikey)."""
+    """FIBA basketbol sahasi (28 x 15 m) cizgileri - FIBA Ek-1 semasina gore. Koordinat: TPA (35 x 22 m) icinde, saha (3.5, 3.5)'ten baslar.
+    px, py = bir metrenin mm karsiligi (yatay / dikey). Cizgiler koyu (okunakli), boyali alan hafif koyu zemin."""
+    import math
     X = lambda m: x0 + m * px; Y = lambda m: y0 + m * py
     cx0, cy0, L, W = 3.5, 3.5, 28.0, 15.0; midy = cy0 + W / 2
-    p.set_fill_color(238, 214, 172); p.rect(X(cx0), Y(cy0), L * px, W * py, "F")                # parke
-    paint = (229, 193, 147)
+    p.set_fill_color(244, 232, 210); p.rect(X(cx0), Y(cy0), L * px, W * py, "F")                # parke
+    paint = (233, 207, 168); ink = (55, 55, 55)
     for left in (True, False):                                                                    # boyali alan (5.8 x 4.9 m)
         xa = cx0 if left else cx0 + L - 5.8
         p.set_fill_color(*paint); p.rect(X(xa), Y(midy - 2.45), 5.8 * px, 4.9 * py, "F")
-    p.set_draw_color(255, 255, 255); p.set_line_width(.38)
+    p.set_draw_color(*ink); p.set_line_width(.34)
     p.rect(X(cx0), Y(cy0), L * px, W * py)                                                         # sinir cizgileri
     p.line(X(cx0 + L / 2), Y(cy0), X(cx0 + L / 2), Y(cy0 + W))                                     # orta cizgi
-    p.polyline([(X(a), Y(b)) for a, b in _arc_pts(cx0 + L / 2, midy, 1.8, 0, 360)])                # orta daire
+    p.polyline([(X(a), Y(b)) for a, b in _arc_pts(cx0 + L / 2, midy, 1.8, 0, 360, 40)])            # orta daire (R 1,80)
     for left in (True, False):
-        s = 1 if left else -1; base = cx0 if left else cx0 + L; bx = base + s * 1.575              # pota merkezi
+        s = 1 if left else -1; base = cx0 if left else cx0 + L; bx = base + s * 1.575              # pota merkezi (bitis cizgisinden 1,575 m)
         ft = base + s * 5.8                                                                         # serbest atis cizgisi
         p.rect(X(min(base, ft)), Y(midy - 2.45), 5.8 * px, 4.9 * py)                                # boyali alan
-        arc = _arc_pts(ft, midy, 1.8, -90, 90) if left else _arc_pts(ft, midy, 1.8, 90, 270)       # serbest atis dairesi (saha tarafi)
+        arc = _arc_pts(ft, midy, 1.8, -90, 90, 36) if left else _arc_pts(ft, midy, 1.8, 90, 270, 36)   # serbest atis dairesi (saha tarafi, duz)
         p.polyline([(X(a), Y(b)) for a, b in arc])
-        p.set_dash_pattern(.6, .6)
-        arc = _arc_pts(ft, midy, 1.8, 90, 270) if left else _arc_pts(ft, midy, 1.8, -90, 90)       # ic yari (kesikli)
+        p.set_dash_pattern(.9, .7)
+        arc = _arc_pts(ft, midy, 1.8, 90, 270, 36) if left else _arc_pts(ft, midy, 1.8, -90, 90, 36)   # boyali alan ici yari (kesikli)
         p.polyline([(X(a), Y(b)) for a, b in arc]); p.set_dash_pattern()
-        import math
-        a0 = math.degrees(math.asin((midy - (cy0 + .9)) / 6.75))                                    # 3 sayi cizgisi (R 6.75 m, kenardan 0.90 m)
-        arc = _arc_pts(bx, midy, 6.75, -a0, a0) if left else _arc_pts(bx, midy, 6.75, 180 - a0, 180 + a0)
+        # serit (lane) isaretleri: bitis cizgisinden 1,75 (0,10) / 2,60 (0,40) / 3,85 (0,10) / 4,80 (0,10) m - boyali alanin iki uzun kenarinda, disa dogru
+        p.set_fill_color(*ink)
+        for d0, wd in ((1.75, .10), (2.60, .40), (3.85, .10), (4.80, .10)):
+            xa = base + s * d0 if left else base - d0 - wd
+            for yy, dyy in ((midy - 2.45, -.28), (midy + 2.45, 0)):
+                p.rect(X(xa), Y(yy + dyy), wd * px, .28 * py, "F")
+        a0 = math.degrees(math.asin((midy - (cy0 + .9)) / 6.75))                                    # 3 sayi cizgisi (R 6,75 m, kenardan 0,90 m)
+        arc = _arc_pts(bx, midy, 6.75, -a0, a0, 60) if left else _arc_pts(bx, midy, 6.75, 180 - a0, 180 + a0, 60)
         p.polyline([(X(a), Y(b)) for a, b in arc])
-        xe = arc[0][0]; xe2 = arc[-1][0]
+        xe = arc[0][0]
         for yy in (cy0 + .9, cy0 + W - .9): p.line(X(base), Y(yy), X(xe), Y(yy))
-        arc2 = _arc_pts(bx, midy, 1.25, -90, 90) if left else _arc_pts(bx, midy, 1.25, 90, 270)    # carpma yapilmayan yari daire
+        # carpma yapilmayan yari daire (R 1,25): yan cizgiler bitis cizgisine DEGIL, tabladan (1,20 m) baslar
+        arc2 = _arc_pts(bx, midy, 1.25, -90, 90, 24) if left else _arc_pts(bx, midy, 1.25, 90, 270, 24)
         p.polyline([(X(a), Y(b)) for a, b in arc2])
-        p.line(X(base), Y(midy - 1.25), X(bx), Y(midy - 1.25)); p.line(X(base), Y(midy + 1.25), X(bx), Y(midy + 1.25))
-        p.set_line_width(.7); p.line(X(base + s * 1.2), Y(midy - .9), X(base + s * 1.2), Y(midy + .9)); p.set_line_width(.38)   # tabela
-        p.line(X(base + s * 1.2), Y(midy), X(bx - s * .225), Y(midy))
-        p.set_draw_color(232, 110, 40); p.set_line_width(.5)
-        p.polyline([(X(a), Y(b)) for a, b in _arc_pts(bx, midy, .225, 0, 360, 16)]); p.set_draw_color(255, 255, 255)   # cember
+        tb = base + s * 1.2
+        p.line(X(tb), Y(midy - 1.25), X(bx), Y(midy - 1.25)); p.line(X(tb), Y(midy + 1.25), X(bx), Y(midy + 1.25))
+        p.set_line_width(.6); p.line(X(tb), Y(midy - .9), X(tb), Y(midy + .9)); p.set_line_width(.34)   # tabla (1,80 m)
+        p.line(X(tb), Y(midy), X(bx - s * .225), Y(midy))
+        p.set_draw_color(232, 110, 40); p.set_line_width(.45)
+        p.polyline([(X(a), Y(b)) for a, b in _arc_pts(bx, midy, .225, 0, 360, 16)]); p.set_draw_color(*ink)   # cember
     p.set_line_width(.2)
 
 
@@ -886,10 +903,16 @@ def grid_diagram(p, t, R, C, seq, L, W, fiba=False, ppa=None, plain=False, v2=Fa
         p.set_fill_color(247, 232, 205); p.rect(x0 + 1.5 * px, y0 + 1.5 * py, 32 * px, 19 * py, "F")
         fiba_court(p, x0, y0, px, py); camera_cone(p, x0, y0, PW, PH)
         p.set_draw_color(*BRAND); p.set_line_width(.4); p.set_dash_pattern(1.2, .8); p.rect(x0 + 1.5 * px, y0 + 1.5 * py, 32 * px, 19 * py); p.set_dash_pattern()
-    pts = [(x0 + r * dx, y0 + c * dy) for (r, c) in seq]
+    if fiba:   # FIBA Ek-1: noktalar 2 m x 2 m aralikla, sahaya ortali (TPA 35 x 22 m icinde)
+        kx, ky = PW / 35, PH / 22
+        pts = [(x0 + (17.5 + (r - (R - 1) / 2) * 2) * kx, y0 + (11 + (c - (C - 1) / 2) * 2) * ky) for (r, c) in seq]
+        dx, dy = 2 * kx, 2 * ky
+    else:
+        pts = [(x0 + r * dx, y0 + c * dy) for (r, c) in seq]
     p.set_draw_color(130, 130, 130); p.set_line_width(.33)
     for a, b in zip(pts, pts[1:]): p.line(a[0], a[1], b[0], b[1])
     rad = max(2.0, min(3.3, dx * .36, dy * .36)); fs = 6.3 if rad > 3 else (5 if rad > 2.5 else 4.2)
+    if fiba: rad = 2.45; fs = 4.5      # sahanin cizgileri numaralarin arkasindan okunabilsin
     for i, (x, y) in enumerate(pts):
         p.set_draw_color(*BRAND); p.set_line_width(.28)
         p.set_fill_color(*(YEL if i == 0 else (BRAND if i == len(pts) - 1 else (255, 255, 255)))); p.ellipse(x - rad, y - rad, 2 * rad, 2 * rad, "DF")
@@ -957,6 +980,10 @@ def build_match_pdf(data, lang, standards, assets_dir, out_path):
     p.newpage(t("grid_title"), "")
     x0, y0, PW, PH = grid_diagram(p, t, R, C, seq, L, W)
     p.txt(x0, y0 + PH + 16, PW, 4, t("spacing", L=f"{L:g}", a=R - 1, sa=f"{L / max(R - 1, 1):.3f}".rstrip("0").rstrip("."), W=f"{W:g}", b=C - 1, sb=f"{W / max(C - 1, 1):.3f}".rstrip("0").rstrip(".")), "", 7, GRAY, "C")
+    hy = y0 + PH + 26; p.rr(LX, hy, CW, 21, 2.4, (246, 247, 249), LINE); p.rr(LX, hy, 1.4, 21, .6, YEL)
+    p.txt(LX + 5, hy + 2, CW - 10, 5, t("h_title"), "B", 8.2, INK)
+    p.txt(LX + 5, hy + 7.6, CW - 10, 4, t("h_eh"), "", 7, (60, 60, 60)); p.txt(LX + 5, hy + 11.8, CW - 10, 4, t("h_ev"), "", 7, (60, 60, 60))
+    p.txt(LX + 5, hy + 16.2, CW - 10, 3.6, t("ph_src") + ": " + SRC.get(org, org), "", 6.3, GRAY)
 
     # --- ham veri
     rows_all = [(i + 1, meas[i]["values"]) for i in range(len(seq)) if i in meas]
@@ -1130,11 +1157,13 @@ def build_fiba_pdf(data, lang, fiba_standards, assets_dir, out_path, v2=False):
             info_row(y, t("ls_cri"), ">= Ra 80", (_fmt(cn_[0], 1) if len(cn_) == 1 else " - ".join(_fmt(q, 1) for q in (min(cn_), max(cn_)))) if cn_ else (str(cr).strip() if cr else "-")); y += 5.0
             tn_ = [q for q in _nums(ct) if 1000 <= q <= 20000]
             info_row(y, t("ls_cct"), "4000 - 6000 K", ((f"{min(tn_):.0f} K" if len(tn_) == 1 or min(tn_) == max(tn_) else f"{min(tn_):.0f} - {max(tn_):.0f} K")) if tn_ else (str(ct).strip() if ct else "-")); y += 5.0
-            p.f("", 6.3, GRAY); p.set_xy(LX + 2, y + 1.5); p.multi_cell(CW - 4, 3.3, t("ls_sub") + "  ·  " + t("ls_note"))
 
     p.newpage(t("grid_title"), t("fiba_grid_sub_v2") if v2 else t("fiba_grid_sub"))
     x0, y0, PW, PH = grid_diagram(p, t, R, C, seq, 35, 22, fiba=True, v2=v2)
     p.txt(x0, y0 + PH + 16, PW, 4, t("fiba_grid_cap_v2" if v2 else "fiba_grid_cap"), "", 7, GRAY, "C")
+    hy = y0 + PH + 26; p.rr(LX, hy, CW, 21, 2.4, (246, 247, 249), LINE); p.rr(LX, hy, 1.4, 21, .6, YEL)
+    p.txt(LX + 5, hy + 2, CW - 10, 5, t("hf_title"), "B", 8.2, INK)
+    for i_, k_ in enumerate(("hf_eh", "hf_ev", "hf_ec")): p.txt(LX + 5, hy + 7.6 + i_ * 4.2, CW - 10, 4, t(k_), "", 7, (60, 60, 60))
 
     # --- ham veri (EC ve Eh dahil)
     rows_all = [(i + 1, meas[i]["values"]) for i in range(len(seq)) if i in meas]
