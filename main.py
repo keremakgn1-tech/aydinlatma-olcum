@@ -6334,7 +6334,7 @@ class ReportScreen(Screen):
             ws.title = "Ozet"
             bold = Font(bold=True)
             hdr = PatternFill("solid", fgColor="E6E6E6")
-            ws.cell(row=1, column=1, value="AYDINLATMA OLCUM RAPORU - SERBEST OLCUM (standart yok)").font = Font(bold=True, size=14)
+            ws.cell(row=1, column=1, value="AYDINLATMA OLCUM RAPORU").font = Font(bold=True, size=14)
             row = 3
             proj = data["project_info"]
             for label, key in [("Tesis", "name"), ("Ulke / Sehir", "location"),
@@ -6342,6 +6342,13 @@ class ReportScreen(Screen):
                 ws.cell(row=row, column=1, value=label).font = bold
                 ws.cell(row=row, column=2, value=proj.get(key, "") or "-")
                 row += 1
+            fi_ = data["fifa_info"]
+            for label, key in [("Kulup / Saha", "club_name"), ("Armatur Adedi", "lum_count"), ("Armatur Tipi", "lum_types"),
+                                ("Montaj Duzeni", "structure")]:
+                if fi_.get(key):
+                    ws.cell(row=row, column=1, value=label).font = bold
+                    ws.cell(row=row, column=2, value=fi_.get(key))
+                    row += 1
             ws.cell(row=row, column=1, value="Izgara").font = bold
             ws.cell(row=row, column=2, value=f"{data['rows_count']} x {data['cols_count']}  |  "
                                              f"{data['measured_count']}/{data['total_points']} nokta")
@@ -6363,7 +6370,7 @@ class ReportScreen(Screen):
                 row += 1
             if data["has_targets"]:
                 row += 1
-                ws.cell(row=row, column=1, value="Girilen hedeflerle karsilastirma (kullanici hedefi)").font = bold
+                ws.cell(row=row, column=1, value="Referans degerlerle karsilastirma").font = bold
                 row += 1
                 for title in data["probes"]:
                     for c in data["checks"].get(title, []):
@@ -6676,7 +6683,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v59"
+    APP_VERSION = "v60"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)

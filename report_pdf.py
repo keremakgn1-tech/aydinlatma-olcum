@@ -209,6 +209,7 @@ I = {
     "area": ("Alan (uzunluk x genişlik)", "Area (length x width)"),
     "free_note": ("Bu rapor bir standarda göre değerlendirme içermez; ölçülen değerleri gösterir.",
                   "This report contains no evaluation against a standard; it presents the measured values."),
+    "ref_avg": ("ort.", "avg."), "ref_min": ("min.", "min."),
     "free_title": ("Ölçüm Sonuçları", "Measurement Results"),
     "free_sub": ("{date}  ·  {n}/{t} nokta  ·  değerler ölçüldüğü gibidir", "{date}  ·  {n}/{t} points  ·  values as measured"),
     "target": ("Hedef", "Target"),
@@ -387,7 +388,7 @@ def _pos_name(seq):
     r, c = seq[-1]; return r, c
 
 
-def kv_card(p, x, y, w, title, rows, rh=7.4):
+def kv_card(p, x, y, w, title, rows, rh=7.4, maxl=3):
     """Uzun degerler (adres vb.) 2 satira sarilir; kartin disina TASMAZ."""
     vw = w * .6 - 10; prepared = []
     for a, b in rows:
@@ -397,7 +398,7 @@ def kv_card(p, x, y, w, title, rows, rh=7.4):
             p.f("M", 6.2)
             try: lines = p.multi_cell(vw, 3.0, str(b), dry_run=True, output="LINES")
             except Exception: lines = [str(b)]
-            lines = lines[:3]; prepared.append((a, lines, 6.2, max(rh, 3.0 * len(lines) + 3.6)))
+            lines = lines[:maxl]; prepared.append((a, lines, 6.2, max(rh, 3.0 * len(lines) + 3.6)))
     h = 10 + sum(r[3] for r in prepared) + 2
     p.rr(x, y, w, h, 3, (255, 255, 255), LINE); p.txt(x + 5, y + 3, w - 10, 5, title, "B", 9)
     yy = y + 10
@@ -752,6 +753,27 @@ def final_photo_pages(p, t, ph):
             y += h + 6
 
 
+def _ref_text(t, num, probes, checks):
+    """Serbest olcumde girilen referans (hedef) degerlerin kisa metni; girilmediyse bos (satir gizlenir).
+    Ayni referanslari alan problar tek satirda birlestirilir (Ev 0/90/180/270 gibi)."""
+    nm = {"Eh": "Eh", "Ev0": "Ev 0°", "Ev90": "Ev 90°", "Ev180": "Ev 180°", "Ev270": "Ev 270°", "EC": "EC"}
+    lab = {"avg": t("ref_avg"), "min": t("ref_min"), "u1": "U1", "u2": "U2"}
+    groups = []   # [(items, [probe adlari])]
+    for k in probes:
+        cs = (checks or {}).get(k) or []
+        if not cs: continue
+        items = tuple(f"{lab[c['key']]}\u00a0>=\u00a0" + (num(c["req"]) if c["key"] in ("u1", "u2") else f"{c['req']:g}") for c in cs)
+        for g in groups:
+            if g[0] == items: g[1].append(nm[k]); break
+        else: groups.append((items, [nm[k]]))
+    out = []
+    for items, names in groups:
+        if len(names) > 1 and all(n.startswith("Ev ") for n in names): who = "Ev " + "/".join(n[3:] for n in names)
+        else: who = "/".join(names)
+        out.append(f"{who}: " + ", ".join(items))
+    return "\n".join(out)
+
+
 def _f(v, default=""):
     return v if v else default
 
@@ -788,35 +810,37 @@ def cover_sheet(p, t, proj, fi, std_name, grid_txt, fiba=False, areas_txt="", cl
         wv, lv = fi.get("pitch_width"), fi.get("pitch_length")
         g.append((t("area") if free else t("pitch"), f"{lv} x {wv} m" if (wv and lv) else ""))
     g.append((t("weather"), fi.get("weather")))
-    if v2: g = [(a, b) for a, b in g if b not in (None, "", "-")]   # bos alanlar gizlenir
+    if v2 or free: g = [(a, b) for a, b in g if b not in (None, "", "-")]   # bos alanlar gizlenir
     y1 = kv_card(p, LX, 46, 87, t("general"), g)
     ins = [(t("org"), fi.get("org_name")), (t("addr"), fi.get("org_address")), (t("phone"), fi.get("org_phone_email")),
            (t("insp_by"), fi.get("inspector_name")), (t("signature"), ""), (t("std"), std_name)]
-    if v2: ins = [(a, b) for a, b in ins if b not in (None, "", "-")]
-    y2 = kv_card(p, LX + 91, 46, 87, t("inspection"), ins)
+    if v2 or free: ins = [(a, b) for a, b in ins if b not in (None, "", "-")]
+    y2 = kv_card(p, LX + 91, 46, 87, t("inspection"), ins, maxl=(7 if free else 3))
     y = max(y1, y2) + 6
     p.txt(LX, y, 100, 5, t("equipment"), "B", 9); y += 7
     cal = fi.get("cal_date") or ""
     rows = [(t("meter"), fi.get("meter_model") or "-", fi.get("meter_serial") or "-", cal or "-")]
     for i, k in enumerate(["probe_serial_eh", "probe_serial_ev0", "probe_serial_ev90", "probe_serial_ev180", "probe_serial_ev270"]):
         if head_keys is not None and ["Eh", "Ev0", "Ev90", "Ev180", "Ev270"][i] not in head_keys: continue
-        rows.append((t("head", n=i) + ("  (Eh)" if i == 0 else f"  (Ev {[0, 90, 180, 270][i - 1]}°)"), fi.get("meter_model") or "-", fi.get(k) or "-", "" if v2 else "-"))
-    rows.append((t("colour_meter"), fi.get("colour_meter") or "-", fi.get("colour_meter_serial") or "-", fi.get("colour_meter_cal_date") or "-"))
+        rows.append((t("head", n=i) + ("  (Eh)" if i == 0 else f"  (Ev {[0, 90, 180, 270][i - 1]}°)"), fi.get("meter_model") or "-", fi.get(k) or "-", "" if (v2 or free) else "-"))
+    if not free or any(fi.get(k) for k in ("colour_meter", "colour_meter_serial", "colour_meter_cal_date")):   # serbest raporda girilmediyse renk olcer satiri yok
+        rows.append((t("colour_meter"), fi.get("colour_meter") or "-", fi.get("colour_meter_serial") or "-", fi.get("colour_meter_cal_date") or "-"))
     y = table(p, LX, y, [62, 52, 32, 32], [t("item"), t("model"), t("serial"), t("cal")], rows, 6.4)
     if not free and not fiba: p.txt(LX, y + 1, CW, 4, t("cal_note"), "", 6.5, GRAY)
     y += 9
     p.txt(LX, y, 100, 5, t("grid"), "B", 9); p.txt(LX + 30, y, 150, 5, grid_txt, "", 7.5, GRAY); y += 8
     if not fiba or v2:
         lrows = [(t("manufacturer"), fi.get("lum1_manufacturer")), (t("lum_model"), fi.get("lum1_model"))]
-        if v2:
+        if v2 or free:
             for key, lab in (("lum_count", "lum_count"), ("lum_types", "lum_types"), ("structure", "structure")):
                 if fi.get(key): lrows.append((t(lab), fi.get(key)))
-        lum_ph = (photos or {}).get("lum") if v2 else None
+        if free: lrows = [(a, b) for a, b in lrows if b not in (None, "", "-")]
+        lum_ph = (photos or {}).get("lum") if (v2 or free) else None
         if lum_ph:
             y0_ = y; y = kv_card(p, LX, y, 112, t("luminaires"), lrows, 7)
             hh = max(y - y0_, 52)
             if photo_cell(p, lum_ph, LX + 116, y0_, 62, hh, caption=t("lum_photo")): y = max(y, y0_ + hh)
-        else:
+        elif lrows or not free:
             y = kv_card(p, LX, y, CW, t("luminaires"), lrows, 7)
     if v2 and not fiba and y < 266:
         p.f("", 6.5, GRAY); p.set_xy(LX, y + 5); p.multi_cell(CW, 3.4, t("scope_note"))
@@ -1216,19 +1240,16 @@ def build_free_pdf(data, lang, assets_dir, out_path):
     plane_name = {k: t("p_" + k) for k in PLANE_KEYS + ["EC"]}; incomplete = data["measured_count"] < data["total_points"]
     has_ec = "EC" in probes   # Serbest + Kamera (EC): 270 probu kameraya cevrilerek alinan ikinci olcum
     head_keys = [k for k in probes if k != "EC"] + (["Ev270"] if has_ec and "Ev270" not in probes else [])
-    cover_page(p, t, name, t("rep_title"), t("chip_free"), proj.get("date"), proj.get("location"), proj.get("prepared_by") or fi.get("inspector_name"), ph["cover"])
-    cover_sheet(p, t, proj, fi, t("no_std"), f"{R} x {C}  ·  {data['total_points']} {t('points')}", free=True, head_keys=head_keys)
+    cover_page(p, t, name, t("rep_title"), "", proj.get("date"), proj.get("location"), proj.get("prepared_by") or fi.get("inspector_name"), ph["cover"])
+    cover_sheet(p, t, proj, fi, _ref_text(t, num, probes, checks), f"{R} x {C}  ·  {data['total_points']} {t('points')}", free=True, head_keys=head_keys, club=True, photos=ph)
 
     # --- sonuc ozeti
     p.newpage(t("free_title"), t("free_sub", date=proj.get("date") or "-", n=data["measured_count"], t=data["total_points"]))
     y = 46
     if has_t:
-        ok = data["all_pass"]; p.rr(LX, y, CW, 14, 3, OK_BG if ok else BAD_BG)
-        p.txt(LX + 6, y + 1.8, CW - 12, 6, t("targets_ok") if ok else t("targets_fail"), "B", 10.5, OK_TX if ok else BAD_TX)
-        p.txt(LX + 6, y + 8, CW - 12, 5, t("free_target_note"), "", 7, OK_TX if ok else BAD_TX)
-    else:
-        p.rr(LX, y, CW, 12, 3, CARD, LINE); p.txt(LX + 6, y + 3, CW - 12, 6, t("free_note"), "M", 8, GRAY)
-    y += 18 if has_t else 16
+        ok = data["all_pass"]; p.rr(LX, y, CW, 11, 3, OK_BG if ok else BAD_BG)
+        p.txt(LX + 6, y + 2.6, CW - 12, 6, t("targets_ok") if ok else t("targets_fail"), "B", 10.5, OK_TX if ok else BAD_TX)
+    y += 15 if has_t else 0
     if incomplete:
         p.rr(LX, y, CW, 7, 2, WARN_BG); p.txt(LX + 4, y + .8, CW - 8, 5.4, t("incomplete", n=data["measured_count"], t=data["total_points"]), "M", 7, WARN_TX); y += 10
     p.rr(LX, y, CW, 6.8, 1.6, BRAND)
@@ -1252,7 +1273,6 @@ def build_free_pdf(data, lang, assets_dir, out_path):
             if ok is not None: p.pill(LX + 150, y + .4, 20, 3.8, t("pass") if ok else t("fail"), ok, 5.3)
             y += 5.0
         y += 1.4
-    if has_t: p.txt(LX, y + 2, CW, 4, t("free_target_note"), "", 6.8, GRAY)
 
     # --- izgara + sira
     p.newpage(t("grid_title"), t("grid_sub"))
