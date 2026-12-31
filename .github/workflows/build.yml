@@ -22,6 +22,18 @@ jobs:
         run: |
           pip3 install --upgrade pip
           pip3 install buildozer "Cython==0.29.33"
+          # Android SDK deposunda 38.0.0rc2 gibi onsurum (rc) build-tools var ve kurulamiyor;
+          # buildozer en yuksek surumu sectigi icin onsurumleri listeden cikar.
+          python3 - <<'PYEOF'
+          import buildozer.targets.android as m
+          p = m.__file__
+          s = open(p).read()
+          old = "build_tools_versions.append(parse(version))"
+          new = "v_ = parse(version)\n            if not v_.is_prerelease:\n                build_tools_versions.append(v_)"
+          assert old in s
+          open(p, "w").write(s.replace(old, new))
+          print("buildozer yamandi: onsurum build-tools atlanacak")
+          PYEOF
           git clone https://github.com/kivy/python-for-android.git p4a-src
           cd p4a-src && git checkout cda8e65d33c4851ba4e5ddcacc18041bd235c382 && cd ..
 
