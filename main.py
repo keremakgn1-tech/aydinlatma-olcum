@@ -1092,7 +1092,7 @@ class MeasureScreen(Screen):
         self.badge = TappableCard(bg_color=CARD, radius=12, size_hint_y=None, height=dp(46),
                                    padding=[dp(14), 0, dp(14), 0], on_tap=self._open_standards)
         badge_row = BoxLayout()
-        self.badge_label = Label(text=f"{self.org} · {self.level}", font_size=sp(13.5), color=TEXT_MUTED)
+        self.badge_label = Label(text=(f"{self.org} · {self.level}" if self.level else self.org), font_size=sp(13.5), color=TEXT_MUTED)
         badge_row.add_widget(self.badge_label)
         chevron = Label(text=">", font_size=sp(14), color=TEXT_MUTED, size_hint_x=None, width=dp(20))
         badge_row.add_widget(chevron)
@@ -1299,7 +1299,7 @@ class MeasureScreen(Screen):
         self.pi_ip = data.get("pi_ip", self.pi_ip)
         self.pi_port = data.get("pi_port", self.pi_port)
         self.grid_value_label.text = f"{self.rows_count_val} x {self.cols_count_val}"
-        self.badge_label.text = f"{self.org} \u00b7 {self.level}"
+        self.badge_label.text = f"{self.org} \u00b7 {self.level}" if self.level else self.org
         raw_meas = data.get("measurements", {})
         self.measurements = {int(k): v for k, v in raw_meas.items()} if raw_meas else {}
         self.frontier_index = data.get("frontier_index", 0)
@@ -2097,7 +2097,7 @@ class MeasureScreen(Screen):
         self.row_widgets = {}
 
     def _current_data_columns(self):
-        """FIFA/UEFA'da 5 sabit prob; FIBA'da ayrica EC (Kafa No.0, kameraya
+        """FIFA/UEFA'da 5 sabit prob; FIBA'da ayrica EC (270 probu, kameraya
         cevrilmis) sutunu da eklenir."""
         cols = [t for t, _ in PROBES]
         if self.org == FREE_ORG:
@@ -2556,7 +2556,7 @@ class StandardsScreen(Screen):
         self._info_card("Olcum duzeni", [
             ("Izgara", "17 x 11 (secilince otomatik)"),
             ("PPA / TPA", "en dis halka TPA, ic kisim hem PPA hem TPA"),
-            ("EC", "her nokta icin Kafa No.0 kameraya cevrilerek ayri olculur"),
+            ("EC", "her nokta icin 270 probu (Kafa No.4) kameraya cevrilerek ayri olculur"),
         ])
 
     def preview_select(self, org, level):
@@ -3074,7 +3074,7 @@ class ControlScreen(Screen):
                     by_pos[(data["r"], data["c"])] = data["values"][self.current_dataset]
 
         if not by_pos:
-            msg = Label(text="Henuz olcum yok.\nOlcum Verisi sekmesinden\nizgarayi baslatip olcum alin.",
+            msg = Label(text="Henuz olcum yok.\nOlcum sekmesinden\nizgarayi baslatip olcum alin.",
                         font_size=sp(15), color=TEXT_MUTED, halign="center")
             msg.bind(size=lambda i, v: setattr(i, "text_size", v))
             self.content_area.add_widget(msg)
@@ -5805,7 +5805,7 @@ class ReportScreen(Screen):
         sub = (f"FIBA \u00b7 PPA + TPA \u00b7 {len(measured)}/{total_points} nokta"
                + ("  (EKSIK)" if is_incomplete else ""))
         self.content_area.add_widget(verdict_banner(data["all_pass"], sub))
-        note = left_label(f"PPA Kenar Payi: {data['ppa_margin']} halka   |   EC: Alici Kafa No.0 (ayri olcum)",
+        note = left_label(f"PPA Kenar Payi: {data['ppa_margin']} halka   |   EC: 270 probu kameraya cevrilmis (ayri olcum)",
                           size=10.5, color=TEXT_MUTED, h=dp(20))
         self.content_area.add_widget(note)
 
@@ -6683,7 +6683,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v60"
+    APP_VERSION = "v61"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)

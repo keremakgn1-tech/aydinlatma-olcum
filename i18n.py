@@ -101,8 +101,8 @@ EN = {
 "Tum Detaylar (Bakim, Kamasma, Titresim..)  v": "All details (maintenance, glare, flicker..)  v",
 "Tum Detaylar (Bakim, Kamasma, Titresim..)  ^": "All details (maintenance, glare, flicker..)  ^",
 "Bu Standardi Kullan": "Use This Standard", "Prob ve Hedef Ayarlari": "Probe and Target Settings",
-"EC degeri: Olcum ekraninda, her nokta icin Alici Kafa No.0 kameraya cevrilerek AYRI bir olcum olarak alinir.":
-    "EC value: on the Measure screen, it is taken for each point as a SEPARATE measurement with sensor head No.0 turned towards the camera.",
+"EC degeri: Olcum ekraninda, her nokta icin 270 probu (Alici Kafa No.4) kameraya cevrilerek AYRI bir olcum olarak alinir.":
+    "EC value: on the Measure screen, it is taken for each point as a SEPARATE measurement with the 270 probe (sensor head No.4) turned towards the camera.",
 "Standardi Uygula": "Apply Standard", "Evet, Uygula": "Yes, Apply", "MAUR Gorunumu: Kapali": "MAUR View: Off", "MAUR: Kapali": "MAUR: Off", "MAUR: Acik": "MAUR: On", "Sigdir": "Fit",
 "Tumunu Sigdir": "Fit All", "Dosyadan Ice Aktar": "Import from File", "Dosya yolunu girin:": "Enter the file path:",
 "Yukle": "Load", "Ek Rapor Bilgileri": "Additional Report Information", "Sec": "Select",
@@ -127,7 +127,7 @@ EN = {
 "Tum olcum tablosu silinecek.\nBu islem geri alinamaz. Emin misiniz?": "The entire measurement table will be deleted.\nThis cannot be undone. Are you sure?",
 "Standartlar": "Standards", "Aktif standart": "Active standard", "Serbest Olcum (standart yok)": "Free Measurement (no standard)",
 "FIBA Resmi Basketbol Aydinlatma Standardi": "FIBA Official Basketball Lighting Standard", "Izgarayi Uydur": "Fit Grid",
-"Sonuc": "Results", "Henuz olcum yok.\nOlcum Verisi sekmesinden\nizgarayi baslatip olcum alin.":
+"Sonuc": "Results", "Henuz olcum yok.\nOlcum sekmesinden\nizgarayi baslatip olcum alin.":
     "No measurements yet.\nStart the grid from the Measure tab\nand take measurements.",
 "Rapor": "Report", "Rapor Fotograflari": "Report Photos", "Not (istege bagli)": "Note (optional)",
 "Isik Kaynagi (Tablo 6)": "Light Source (Table 6)", "Proje Bilgileri": "Project Information",
@@ -201,7 +201,7 @@ EN.update({"Tesis": "Facility", "PROJE": "PROJECT", "RAPOR ICERIGI": "REPORT CON
            "Luminaire, device, facility, modelled performance", "Kapak, armatur, kurulum": "Cover, luminaire, installation"})
 
 EN_DYN = [
-("PPA Kenar Payi: {} halka   |   EC: Alici Kafa No.0 (ayri olcum)", "PPA Margin: {} ring(s)   |   EC: Sensor Head No.0 (separate measurement)"),
+("PPA Kenar Payi: {} halka   |   EC: 270 probu kameraya cevrilmis (ayri olcum)", "PPA Margin: {} ring(s)   |   EC: 270 probe turned to the camera (separate measurement)"),
 ("Izgara boyutu {} x {} olarak degistirilecek.\nMevcut {} olcum silinecek.\nEmin misiniz?", "The grid size will be changed to {} x {}.\nThe existing {} measurements will be deleted.\nAre you sure?"),
 ("Grid No {} noktasinin olcumu sifirlanacak.\nEmin misiniz?", "The measurement of Grid No {} will be reset.\nAre you sure?"),
 ("Standart: {} - {}", "Standard: {} - {}"),
@@ -243,7 +243,7 @@ EN_PHRASES = [
 ("Yon dengesi", "Direction balance"), ("Titresim", "Flicker"), ("Renk gosterimi", "Color rendering"),
 ("Renk sicakligi", "Color temperature"), ("Isik kaynagi", "Light source"), ("Olcum duzeni", "Measurement layout"),
 ("secilince otomatik", "automatic when selected"), ("en dis halka TPA, ic kisim hem PPA hem TPA", "outer ring TPA, inner area both PPA and TPA"),
-("her nokta icin Kafa No.0 kameraya cevrilerek ayri olculur", "measured separately per point with Head No.0 turned to the camera"),
+("her nokta icin 270 probu (Kafa No.4) kameraya cevrilerek ayri olculur", "measured separately per point with the 270 probe (Head No.4) turned to the camera"),
 ("serbest (Olcum ekraninda ayarlanir)", "free (set on the Measurement screen)"), ("istege bagli", "optional"),
 ("Problar", "Probes"), ("Hedef", "Target"), ("Olculen", "Measured"),
 ("girilmedi - karsilastirma yapilmadi", "not entered - no comparison made"),
