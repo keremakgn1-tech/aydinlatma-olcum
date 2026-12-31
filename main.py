@@ -703,6 +703,8 @@ class Card(BoxLayout):
 class FlatButton(Button):
     def __init__(self, bg_color=CARD_LIGHT, radius=12, border_color=None, **kwargs):
         kwargs.setdefault('color', text_color_for_bg(bg_color))
+        _c = kwargs['color']
+        kwargs.setdefault('disabled_color', (_c[0], _c[1], _c[2], 0.45))   # pasifken de okunur
         super().__init__(background_normal='', background_down='',
                           background_color=(0, 0, 0, 0), **kwargs)
         self.radius = radius
@@ -1927,7 +1929,7 @@ class MeasureScreen(Screen):
         if status == "device_silent":
             self.measure_btn.disabled = False
             self._show_connection_error(
-                "Pi'ye baglanildi ama cihazdan\nveri gelmiyor. T-10MA'nin USB\nbaglantisini kontrol edin.")
+                "Pi'ye baglanildi ama cihazdan\nveri gelmiyor. Olcum cihazinin USB\nbaglantisini kontrol edin.")
             return
 
         # --- EKSIK PROB KORUMASI: bu adim icin gereken problardan biri bile
@@ -2476,12 +2478,14 @@ class StandardsScreen(Screen):
             self.preview_level = ""
             self._build_fiba_info_card()
             self._refresh_selection_marks()
+            self._refresh_apply_btn()
             return
 
         if org_name == FREE_ORG:
             self.preview_level = ""
             self._build_free_info_card()
             self._refresh_selection_marks()
+            self._refresh_apply_btn()
             return
 
         for level_name, values in STANDARDS[org_name].items():
@@ -2495,6 +2499,15 @@ class StandardsScreen(Screen):
         else:
             self.preview_level = None
         self._refresh_selection_marks()
+        self._refresh_apply_btn()
+
+    def _refresh_apply_btn(self):
+        """Zaten aktif olan FIBA / Serbest icin 'Bu Standardi Kullan' yerine 'Aktif standart' (pasif)."""
+        ms = self.measure_screen
+        same = self.browse_org in ("FIBA", FREE_ORG) and ms.org == self.browse_org
+        self.apply_btn.text = "Aktif standart" if same else "Bu Standardi Kullan"
+        self.apply_btn.disabled = same
+        self.apply_btn.opacity = 0.6 if same else 1
 
     def _info_card(self, title, rows, note=None):
         """Bilgi karti (secilemez): baslik + etiket/deger satirlari (seviye kartlariyla ayni dil)."""
@@ -2517,16 +2530,28 @@ class StandardsScreen(Screen):
 
         def probes_text():
             return ", ".join("Kamera (EC)" if k == FREE_EC else k for k in ms.free_probes)
+        def target_rows():
+            tg = parse_free_targets(ms.free_targets)
+            out = []
+            for pre, nm in (("Eh", "Eh"), ("Ev", "Ev"), ("EC", "Kamera (EC)")):
+                parts = []
+                for key, lab in FREE_TARGET_FIELDS:
+                    if key.startswith(pre + "_") and key in tg:
+                        _l = {"avg": "ort", "min": "min", "u1": "U1", "u2": "U2"}[key.split("_", 1)[1]]
+                        parts.append(f"{_l} \u2265 {tg[key]:g}")
+                if parts:
+                    out.append((f"Hedef {nm}", " \u00b7 ".join(parts)))
+            return out or [("Hedef", "girilmedi (istege bagli)")]
+        active = (ms.org == FREE_ORG)
         card, rows = self._info_card(
             "Serbest olcum (standart yok)",
-            [("Izgara", "serbest (Olcum ekraninda ayarlanir)"), ("Problar", probes_text()),
-             ("Hedef", "istege bagli")],
+            [("Durum", "AKTIF" if active else "Aktif degil"),
+             ("Izgara", "serbest (Olcum ekraninda ayarlanir)"), ("Problar", probes_text())] + target_rows(),
             note="Hicbir standarda baglanmayan manuel olcum. Hedef deger girmezseniz rapor "
                  "karsilastirma yapmaz; sadece ort/min/maks/U1/U2 ve haritalari gosterir.")
-        probe_val = rows[1].children[0]
 
         def refresh_cur():
-            probe_val.text = probes_text()
+            self.set_browse_org(FREE_ORG)   # prob ve hedef satirlarini yeniden kur
         btn = FlatButton(text="Prob ve Hedef Ayarlari", bg_color=ACCENT, font_size=sp(13.5), bold=True,
                           size_hint_y=None, height=dp(46), radius=12)
         btn.bind(on_release=lambda b: ms._open_free_settings_popup(on_done=refresh_cur))
@@ -3022,6 +3047,12 @@ class ControlScreen(Screen):
         if ms.org == FREE_ORG and ms.free_probes and self.current_dataset not in ms.free_probes:
             self.current_dataset = ms.free_probes[0]
 
+        for _n in self.DATASETS[:-1]:   # Serbest'te sadece secili problarin sekmesi gorunur
+            _vis = (ms.org != FREE_ORG) or (_n in (ms.free_probes or []))
+            _b = self.dataset_buttons[_n]
+            _b.size_hint_x = 1 if _vis else 0
+            _b.opacity = 1 if _vis else 0
+            _b.disabled = not _vis
         show_ec = is_fiba or (ms.org == FREE_ORG and free_has_ec(ms.free_probes))
         ec_btn = self.dataset_buttons["EC"]
         ec_btn.size_hint_x = 1 if show_ec else 0
@@ -6683,7 +6714,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v61"
+    APP_VERSION = "v62"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)
@@ -6694,11 +6725,8 @@ class SettingsScreen(Screen):
             self.bg_rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[0])
         self.bind(pos=self._update_bg, size=self._update_bg)
 
-        root = BoxLayout(orientation="vertical", padding=[dp(16), dp(46), dp(16), dp(0)], spacing=dp(6))
-        title = Label(text="Ayarlar", font_size=sp(22), bold=True, color=TEXT,
-                      size_hint_y=None, height=dp(40), halign="left", valign="middle")
-        title.bind(size=lambda i, v: setattr(i, "text_size", v))
-        root.add_widget(title)
+        root = BoxLayout(orientation="vertical", padding=dp(14), spacing=dp(10))
+        root.add_widget(screen_title("Ayarlar"))
 
         self.scroll = ScrollView(do_scroll_x=False, bar_width=dp(3))
         col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8),
@@ -6851,7 +6879,8 @@ class SettingsScreen(Screen):
 
         about_card.add_widget(about_row("Surum", self.APP_VERSION))
         about_card.add_widget(about_row("Gelistiren", "Kerem Akgun"))
-        about_card.add_widget(about_row("Cihaz", "Konica Minolta T-10MA"))
+        self._device_row = about_row("Cihaz", self._device_name())
+        about_card.add_widget(self._device_row)
         col.add_widget(about_card)
 
         # ---------------- VERI YONETIMI ----------------
@@ -6881,6 +6910,19 @@ class SettingsScreen(Screen):
                                    font_size=sp(12.5), bold=True, size_hint_y=None, height=dp(46))
         reset_all_btn.bind(on_release=lambda b: self._confirm_reset_everything())
         col.add_widget(reset_all_btn)
+
+    def _device_name(self):
+        """Cihaz adi TEK kaynaktan: Rapor > Ek rapor bilgileri > Cihaz (varsayilan METER_MODEL)."""
+        try:
+            return (self.measure_screen.fifa_info.get("meter_model") or METER_MODEL).strip() or METER_MODEL
+        except Exception:
+            return METER_MODEL
+
+    def on_pre_enter(self, *a):
+        try:
+            self._device_row.children[0].text = self._device_name()   # sagdaki deger etiketi
+        except Exception:
+            pass
 
     # ---- tema / dil ----
     def _set_theme(self, name):
