@@ -44,7 +44,7 @@ cihazi:cihazı degeri:değeri degerlendirme:değerlendirme degerler:değerler de
 degistir:değiştir degistirilecek:değiştirilecek degistirin:değiştirin disa:dışa disi:dışı dondurulemedi:döndürülemedi
 dosyayi:dosyayı duzeni:düzeni duzenle:düzenle duzlem:düzlem duzlemde:düzlemde ekraninda:ekranında ekranindan:ekranından
 fotograf:fotoğraf fotografi:fotoğrafı fotografin:fotoğrafın fotograflar:fotoğraflar fotograflari:fotoğrafları
-fotografsiz:fotoğrafsız gecerlidir:geçerlidir gelistiren:geliştiren genisligi:genişliği girildikce:girildikçe
+fotografsiz:fotoğrafsız gecerlidir:geçerlidir gelistiren:geliştiren genisligi:genişliği girildikce:girildikçe alindikca:alındıkça hazirlanir:hazırlanır
 golge:gölge gorsel:görsel gorunecek:görünecek goruntuleyebilir:görüntüleyebilir gorunum:görünüm gorunumu:görünümü
 gorunur:görünür gosterimi:gösterimi gosterir:gösterir gun:gün gunduz:gündüz hazirlayan:hazırlayan henuz:henüz
 hicbiri:hiçbiri ice:içe icin:için isiginda:ışığında isik:ışık isin:işin islem:işlem islemleri:işlemleri
@@ -133,7 +133,7 @@ EN = {
     "No measurements yet.\nStart the grid from the Measure tab\nand take measurements.",
 "Rapor": "Report", "Rapor Fotograflari": "Report Photos", "Not (istege bagli)": "Note (optional)",
 "Isik Kaynagi (Tablo 6)": "Light Source (Table 6)", "Proje Bilgileri": "Project Information",
-"Henuz olcum yok.\nOlcum girildikce karsilastirma\nburada olusacak.": "No measurements yet.\nThe comparison will appear\nhere as measurements are entered.",
+"Henuz olcum yok.\nOlcum alindikca standart karsilastirmasi\nve PDF / Excel raporu burada hazirlanir.": "No measurements yet.\nThe standard comparison and\nPDF / Excel report will be prepared\nhere as you measure.",
 "MAUR - Komsu Nokta Tekduzeligi": "MAUR - Adjacent Point Uniformity", "Tum olcum ve rapor verileri sifirlandi.": "All measurement and report data have been reset.",
 "Mavi cerceve = PPA siniri (disi = TPA)": "Blue frame = PPA boundary (outside = TPA)",
 "Secili problar icin henuz olcum yok.": "No measurements yet for the selected probes.",

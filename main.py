@@ -6652,9 +6652,9 @@ class ReportScreen(Screen):
         total_points = len(ms.sequence)
 
         if not measured:
-            msg = Label(text="Henuz olcum yok.\nOlcum girildikce karsilastirma\nburada olusacak.",
+            msg = Label(text="Henuz olcum yok.\nOlcum alindikca standart karsilastirmasi\nve PDF / Excel raporu burada hazirlanir.",
                         font_size=sp(14), color=TEXT_MUTED, halign="center",
-                        size_hint_y=None, height=dp(70))
+                        size_hint_y=None, height=dp(100))
             msg.bind(size=lambda i, v: setattr(i, "text_size", v))
             self.content_area.add_widget(msg)
             return
@@ -6714,7 +6714,7 @@ class PlaceholderScreen(Screen):
 # ANA UYGULAMA + OZEL ALT NAVIGASYON
 # ---------------------------------------------------------
 class SettingsScreen(Screen):
-    APP_VERSION = "v62"
+    APP_VERSION = "v63"
 
     def __init__(self, measure_screen, **kwargs):
         super().__init__(**kwargs)
