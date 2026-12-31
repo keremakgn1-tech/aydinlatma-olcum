@@ -21,7 +21,7 @@ jobs:
       - name: Buildozer kur
         run: |
           pip3 install --upgrade pip
-          pip3 install buildozer "Cython==0.29.33"
+          pip3 install buildozer "Cython==0.29.33" "meson==1.12.1"   # meson 1.13.1 libthorvg baglantisini bozuyor (png_image_* undefined); basarili derlemedeki 1.12.1 sabitlendi
           # Android SDK deposunda 38.0.0rc2 gibi onsurum (rc) build-tools var ve kurulamiyor;
           # buildozer en yuksek surumu sectigi icin onsurumleri listeden cikar.
           python3 - <<'PYEOF'
